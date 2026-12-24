@@ -25,6 +25,7 @@ No authentication, CORS configuration, or AI features are implemented; they are 
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
 - Mongoose was moved to the 9.x line after the 8.x MongoDB driver dependency reported critical audit findings. The current server production dependency audit reports zero vulnerabilities.
+- Local `server/.env` was created with private Atlas configuration; its values are intentionally not recorded here.
 
 ### Verification status
 
@@ -33,12 +34,12 @@ Verified on 2026-12-24:
 - Server: clean `npm ci`, `npm run typecheck`, and `npm run build` passed; `npm audit --omit=dev` reported zero vulnerabilities.
 - Client: clean `npm ci`, `npm run typecheck`, and `npm run build` passed.
 
-**Not yet runtime-verified:** `server/.env` is absent. No live Atlas connection, HTTP health-check request against a connected database, or Docker Compose startup has been tested. Add local credentials privately to `server/.env`; never put them in this document or chat.
+**Not yet runtime-verified:** Although `server/.env` is now present locally, no live Atlas connection, HTTP health-check request against a connected database, or Docker Compose startup has been tested. Never put environment values in this document or chat.
 
 ### Pending
 
-- Runtime smoke test of the API health endpoint after a valid private Atlas URI is configured.
-- Optional Docker Compose startup verification after `server/.env` exists.
+- Runtime smoke test of the API health endpoint against the configured private Atlas connection.
+- Optional Docker Compose startup verification.
 
 ## Tech stack
 
