@@ -4,13 +4,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: '#09090b',
-        panel: '#111114',
-        line: '#26262d',
-        accent: '#a3e635',
+        paper: '#f4f1e8',
+        'paper-deep': '#ebe7dc',
+        'paper-line': '#d5d0c3',
+        ink: '#252a25',
+        muted: '#73746b',
+        line: '#d8d4c9',
+        forest: '#354a3c',
+        'forest-line': '#bfccba',
+        clay: '#a65e43',
+        'clay-line': '#ddc2b8',
+        'clay-dark': '#914a37',
       },
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Arial', 'Helvetica', 'sans-serif'],
+        display: ['Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Georgia', 'serif'],
       },
     },
   },
