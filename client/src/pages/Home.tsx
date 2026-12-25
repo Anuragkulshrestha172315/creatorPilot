@@ -1,100 +1,47 @@
-import { useEffect, useState } from 'react';
-import { getHealth } from '../services/apiClient';
-
-type Status =
-  | { kind: 'loading' }
-  | { kind: 'connected'; message: string; db: 'connected' }
-  | { kind: 'error'; message: string };
+import { Link } from 'react-router-dom';
+import Brand from '../components/Brand';
 
 const principles = [
   {
     number: '01',
-    title: 'Find the thread',
-    description: 'Give an early idea a little room to become something clear.',
+    title: 'Video ideas',
+    description: 'We’re building tools to help explore ideas for your next YouTube video.',
   },
   {
     number: '02',
-    title: 'Shape the story',
-    description: 'Bring structure to the thinking behind every video.',
+    title: 'Scripts',
+    description: 'Script support is being planned to help shape each story.',
   },
   {
     number: '03',
-    title: 'Keep your pace',
-    description: 'Make a creative practice that feels possible to return to.',
+    title: 'Titles & descriptions',
+    description: 'Tools for writing titles and descriptions are in development.',
   },
 ];
 
-const statusStyles = {
-  loading: {
-    badge: 'border-line text-muted',
-    dot: 'bg-muted',
-  },
-  connected: {
-    badge: 'border-forest-line text-forest',
-    dot: 'bg-forest',
-  },
-  error: {
-    badge: 'border-clay-line text-clay-dark',
-    dot: 'bg-clay-dark',
-  },
-};
-
 export default function Home() {
-  const [status, setStatus] = useState<Status>({ kind: 'loading' });
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    getHealth(controller.signal)
-      .then((response) => {
-        setStatus({
-          kind: 'connected',
-          message: response.message,
-          db: response.data.db,
-        });
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-
-        setStatus({
-          kind: 'error',
-          message: error instanceof Error ? error.message : 'Unable to reach the API.',
-        });
-      });
-
-    return () => controller.abort();
-  }, []);
-
-  const badgeLabel =
-    status.kind === 'loading' ? 'Checking' : status.kind === 'connected' ? 'Available' : 'Unavailable';
-  const statusStyle = statusStyles[status.kind];
-
   return (
     <main className="min-h-screen min-w-[320px] bg-paper text-ink antialiased" id="top">
       <div className="mx-auto w-full max-w-6xl px-[17px] sm:px-[26px] lg:px-[34px]">
         <header className="flex min-h-[76px] items-center justify-between border-b border-line sm:min-h-[94px]">
-          <a className="inline-flex items-center gap-2.5 no-underline" href="/" aria-label="CreatorPilot home">
-            <span className="grid h-[31px] w-[31px] place-items-center rounded-full bg-forest text-paper sm:h-[35px] sm:w-[35px]">
-              <svg className="h-[23px] w-[23px]" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M7 23.5V8.5h8.4a7.5 7.5 0 0 1 0 15H7Z" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
-                <path d="M17 16h8" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
-                <path d="m21.5 12 4 4-4 4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
-              </svg>
-            </span>
-            <span className="font-display text-[19px] font-semibold tracking-[-0.045em] sm:text-[21px]">
-              CreatorPilot
-            </span>
-          </a>
+          <Brand />
 
-          <nav className="flex items-center gap-3 sm:gap-[35px]" aria-label="Main navigation">
-            <a className="text-[9px] font-semibold tracking-wide text-[#55594f] no-underline hover:text-clay sm:text-xs" href="#approach">
+          <nav className="flex items-center gap-2 sm:gap-4 lg:gap-[35px]" aria-label="Main navigation">
+            <a className="hidden text-xs font-semibold tracking-wide text-[#55594f] no-underline hover:text-clay focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay focus-visible:outline-offset-4 lg:inline" href="#approach">
               Our approach
             </a>
-            <a className="text-[9px] font-semibold tracking-wide text-[#55594f] no-underline hover:text-clay sm:text-xs" href="#status">
-              System status
-            </a>
+            <Link
+              className="px-2 py-2 text-[10px] font-semibold text-forest no-underline hover:text-clay focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay focus-visible:outline-offset-2 sm:px-2.5 sm:text-xs"
+              to="/login"
+            >
+              Log in
+            </Link>
+            <Link
+              className="border border-forest bg-forest px-2.5 py-2 text-[10px] font-semibold text-paper no-underline hover:border-clay hover:bg-clay focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay focus-visible:outline-offset-2 sm:px-3.5 sm:text-xs"
+              to="/register"
+            >
+              Get started
+            </Link>
           </nav>
         </header>
 
@@ -107,21 +54,21 @@ export default function Home() {
               For the work behind the work
             </p>
             <h1 id="hero-title" className="mt-[25px] font-display text-[clamp(52px,13vw,64px)] font-normal leading-[0.99] tracking-[-0.055em] sm:text-[clamp(58px,8vw,82px)] lg:text-[clamp(58px,7.1vw,92px)]">
-              Ideas deserve
+              AI assistant
               <br />
-              a clearer way
+              for YouTube
               <br />
-              <em className="text-clay">forward.</em>
+              <em className="text-clay">creators.</em>
             </h1>
             <p className="mt-[27px] max-w-[475px] text-sm leading-[1.85] text-muted sm:text-[15px]">
-              CreatorPilot is being built to help independent creators move from a first spark to
-              a considered plan—with practical AI support that keeps the creative direction yours.
+              CreatorPilot is being built as an AI assistant for YouTube creators, with planned
+              support for video ideas, scripts, titles and descriptions.
             </p>
             <a
-              className="mt-[30px] inline-flex items-center gap-[18px] border-b border-[#9b9b8e] pb-[7px] text-xs font-bold text-ink no-underline hover:border-clay"
+              className="mt-[30px] inline-flex items-center gap-[18px] border-b border-[#9b9b8e] pb-[7px] text-xs font-bold text-ink no-underline hover:border-clay focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay focus-visible:outline-offset-4"
               href="#approach"
             >
-              A little about the idea
+              What we’re building
               <span className="text-base text-clay" aria-hidden="true">↘</span>
             </a>
           </div>
@@ -170,23 +117,23 @@ export default function Home() {
         >
           <div>
             <p className="text-[10px] font-bold uppercase leading-relaxed tracking-[0.15em] text-forest">
-              A more thoughtful toolkit
+              What we’re building
             </p>
             <h2 id="approach-title" className="mt-[25px] font-display text-[clamp(37px,4.5vw,54px)] font-normal leading-[1.08] tracking-[-0.055em]">
-              Good work takes
+              Plan each
               <br />
-              <em className="text-clay">more than an upload.</em>
+              <em className="text-clay">YouTube video.</em>
             </h2>
             <p className="mt-5 max-w-[370px] text-[13px] leading-[1.8] text-muted">
-              We imagine a calmer way to handle the many small decisions that surround making
-              something worth sharing.
+              CreatorPilot is being built to help with the steps behind a video: finding an idea,
+              shaping a script, and preparing its title and description.
             </p>
           </div>
 
           <div className="self-center border-t border-line">
             {principles.map((principle) => (
               <article
-                className="grid grid-cols-[35px_minmax(0,1fr)_20px] items-start gap-[15px] border-b border-line py-5"
+                className="grid grid-cols-[35px_minmax(0,1fr)] items-start gap-[15px] border-b border-line py-5"
                 key={principle.number}
               >
                 <span className="pt-[3px] font-display text-sm italic text-clay">{principle.number}</span>
@@ -196,89 +143,19 @@ export default function Home() {
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-muted">{principle.description}</p>
                 </div>
-                <span className="justify-self-end text-[13px] text-[#8d8a7f]" aria-hidden="true">↗</span>
               </article>
             ))}
           </div>
         </section>
 
-        <section
-          className="grid grid-cols-1 items-center gap-8 border-t border-line py-[58px] sm:gap-10 sm:py-[68px] lg:grid-cols-[minmax(250px,0.9fr)_minmax(0,1.1fr)] lg:gap-[100px] xl:gap-[145px]"
-          id="status"
-          aria-labelledby="status-title"
-        >
-          <div>
-            <p className="text-[10px] font-bold uppercase leading-relaxed tracking-[0.15em] text-forest">
-              The foundations
-            </p>
-            <h2 id="status-title" className="mt-[25px] font-display text-[clamp(37px,4.5vw,54px)] font-normal leading-[1.08] tracking-[-0.055em]">
-              Thoughtfully made,
-              <br />
-              <em className="text-clay">from the ground up.</em>
-            </h2>
-            <p className="mt-5 max-w-[370px] text-[13px] leading-[1.8] text-muted">
-              A small live check of the service supporting this page. Its status comes directly
-              from the CreatorPilot API.
-            </p>
-          </div>
-
-          <div className="border border-paper-line bg-white/30 p-[21px] sm:p-[27px_29px_24px]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="m-0 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">
-                  Live connection
-                </p>
-                <h3 className="mt-[7px] font-display text-[25px] font-medium tracking-[-0.035em]">
-                  System status
-                </h3>
-              </div>
-              <span
-                className={`mt-0.5 inline-flex items-center gap-[7px] whitespace-nowrap border px-2.5 py-[7px] text-[10px] font-bold ${statusStyle.badge}`}
-                aria-live="polite"
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} aria-hidden="true" />
-                {badgeLabel}
-              </span>
-            </div>
-
-            <div className="mt-[23px] flex items-center gap-3 border-y border-line py-[15px]">
-              <span className="grid h-[31px] w-[31px] flex-none place-items-center bg-[#e6e3d8] text-forest" aria-hidden="true">
-                <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none">
-                  <ellipse cx="12" cy="5.5" rx="7.5" ry="3" stroke="currentColor" strokeWidth="1.35" />
-                  <path d="M4.5 5.5v13c0 1.65 3.36 3 7.5 3s7.5-1.35 7.5-3v-13" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.35" />
-                  <path d="M4.5 12c0 1.65 3.36 3 7.5 3s7.5-1.35 7.5-3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.35" />
-                </svg>
-              </span>
-              <span className="text-xs font-bold">MongoDB</span>
-              <span
-                className={`ml-auto text-[11px] capitalize ${
-                  status.kind === 'connected' ? 'text-forest' : status.kind === 'error' ? 'text-clay-dark' : 'text-muted'
-                }`}
-              >
-                {status.kind === 'loading'
-                  ? 'Checking…'
-                  : status.kind === 'connected'
-                    ? status.db
-                    : 'Unavailable'}
-              </span>
-            </div>
-
-            <p className="mt-[15px] min-h-5 text-[11px] leading-relaxed text-muted" aria-live="polite">
-              {status.kind === 'loading'
-                ? 'Checking the API and database connection…'
-                : status.message}
-            </p>
-          </div>
-        </section>
-
         <footer className="flex min-h-[76px] flex-wrap items-center justify-between gap-x-4 gap-y-[7px] border-t border-line py-[17px] text-[#72746b] sm:gap-6">
-          <a className="font-display text-[17px] font-semibold tracking-[-0.045em] text-ink no-underline" href="/">
+          <a className="font-display text-[17px] font-semibold tracking-[-0.045em] text-ink no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay focus-visible:outline-offset-4" href="/">
             CreatorPilot
           </a>
           <span className="basis-full font-display text-[13px] italic sm:basis-auto">
             Make room for the work that matters.
           </span>
-          <a className="text-[10px] font-semibold text-[#565a51] no-underline hover:text-clay" href="#top">
+          <a className="text-[10px] font-semibold text-[#565a51] no-underline hover:text-clay focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay focus-visible:outline-offset-4" href="#top">
             Back to top ↑
           </a>
         </footer>
