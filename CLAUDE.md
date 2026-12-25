@@ -26,6 +26,7 @@ No authentication, CORS configuration, or AI features are implemented; they are 
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
 - Mongoose was moved to the 9.x line after the 8.x MongoDB driver dependency reported critical audit findings. The current server production dependency audit reports zero vulnerabilities.
 - Local `server/.env` was created with private Atlas configuration; its values are intentionally not recorded here.
+- Runtime smoke test: the API on port `5000` returned HTTP 200 from `/api/v1/health` with the database reported as connected.
 
 ### Verification status
 
@@ -34,11 +35,10 @@ Verified on 2026-12-24:
 - Server: clean `npm ci`, `npm run typecheck`, and `npm run build` passed; `npm audit --omit=dev` reported zero vulnerabilities.
 - Client: clean `npm ci`, `npm run typecheck`, and `npm run build` passed.
 
-**Not yet runtime-verified:** Although `server/.env` is now present locally, no live Atlas connection, HTTP health-check request against a connected database, or Docker Compose startup has been tested. Never put environment values in this document or chat.
+**Pending runtime verification:** Docker Compose startup has not been explicitly tested with `docker compose up --build`. Never put environment values in this document or chat.
 
 ### Pending
 
-- Runtime smoke test of the API health endpoint against the configured private Atlas connection.
 - Optional Docker Compose startup verification.
 
 ## Tech stack
