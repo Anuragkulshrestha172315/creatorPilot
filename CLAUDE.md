@@ -62,6 +62,12 @@ Day 4 verification:
 - Client: `npm run typecheck` and `npm run build`; production output excludes sample fixtures and preview labels.
 - `git diff --check` passed.
 
+Verified on 2026-12-27:
+
+- Videos page search is debounced by 400 ms, preserves focus and previous results while fetching, and combines search/sort with page-one resets.
+- Server: `npm test` passed (14 tests). Client: `npm run typecheck` and `npm run build`.
+- `git diff --check` passed.
+
 ### Pending
 
 - YouTube OAuth is not included in the public-data channel integration.
@@ -135,6 +141,7 @@ Both `package-lock.json` files and the remaining project configuration files are
 - Vite proxies `/api` to `API_TARGET`, defaulting to `http://localhost:5000`. Compose sets it to `http://server:5000` and runs Vite with `--host 0.0.0.0`.
 - Compose bind-mounts client and server source for development reloads. The server requires `server/.env` via `env_file`; do not commit it.
 - Dashboard screens read channel and video data through RTK Query and `useChannelData`. The default state is disconnected. Sample fixtures are dynamically loaded only in development, clearly labelled, and excluded from production builds; preview starts from the disconnected state and can be exited from its banner.
+- Videos-page search is debounced by 400 ms and keeps prior results visible while a request is pending. Video-list searches filter the user's stored video records; they do not call YouTube.
 - Profile connects through the protected channel API. Its sample preview totals, chart, and sortable video table remain separate from real data. Public-data growth or period comparisons are not shown.
 - YouTube API access uses only the optional server-side `YOUTUBE_API_KEY`, sent in the `X-goog-api-key` header. The API key is never sent to the client or included in URLs/logs/errors. Without the key, channel routes return HTTP 503 while the application can still start.
 - Channel and video persistence is scoped to the authenticated user. Refresh fetches complete before transactional replacement, so failed fetches preserve stored data. Refresh locks and per-user rate limits prevent concurrent/excess requests; data older than 30 days is not served.
