@@ -64,7 +64,7 @@ const endpointPath = (args: string | FetchArgs): string =>
 
 const endpointsWithoutRefresh = ['auth/login', 'auth/register', 'auth/refresh'];
 
-const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
+export const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
   args,
   api,
   extraOptions,

@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import AuthFeedback from './AuthFeedback';
 import { authApi } from '../../services/authApi';
+import { channelApi } from '../../services/channelApi';
 import {
   clearCredentials,
   setAuthInitialized,
@@ -51,8 +52,16 @@ const refreshSession = (dispatch: AppDispatch): Promise<boolean> => {
 
 export default function AuthBootstrap({ children }: AuthBootstrapProps) {
   const dispatch = useAppDispatch();
-  const { initializationError, initialized } = useAppSelector((state) => state.auth);
+  const { initializationError, initialized, user } = useAppSelector((state) => state.auth);
   const [retrying, setRetrying] = useState(false);
+  const previousUserId = useRef(user?.id ?? null);
+
+  useLayoutEffect(() => {
+    const userId = user?.id ?? null;
+    if (previousUserId.current === userId) return;
+    previousUserId.current = userId;
+    dispatch(channelApi.util.resetApiState());
+  }, [dispatch, user?.id]);
 
   useEffect(() => {
     if (!initialized) {

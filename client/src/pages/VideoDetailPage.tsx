@@ -1,6 +1,15 @@
 import { Link, useParams } from 'react-router-dom';
-import { DataState, PageHeading, VideoThumbnail, formatCount, formatDate } from '../components/dashboard/DashboardUI';
+import {
+  ChannelConnectionEmptyState,
+  DataState,
+  PageHeading,
+  StaleChannelState,
+  VideoThumbnail,
+  formatCount,
+  formatDate,
+} from '../components/dashboard/DashboardUI';
 import { useChannelData } from '../hooks/useChannelData';
+import { getApiErrorDetails } from '../utils/apiErrors';
 
 const videoSections = [
   { id: 'comments', label: 'Comments' },
@@ -10,14 +19,51 @@ const videoSections = [
 
 export default function VideoDetailPage() {
   const { videoId } = useParams();
-  const { status, error, videos } = useChannelData();
-  const video = videos.find((entry) => entry.id === videoId);
+  const {
+    status,
+    error,
+    isConnected,
+    stale,
+    video,
+    videoError,
+    videoLoading,
+  } = useChannelData({ videoId, loadVideos: false });
 
   if (status !== 'ready') {
     return <DataState status={status} error={error} />;
   }
 
-  if (!video) {
+  if (stale) return <StaleChannelState />;
+
+  if (!isConnected) {
+    return (
+      <>
+        <PageHeading title="Video details" />
+        <ChannelConnectionEmptyState />
+      </>
+    );
+  }
+
+  if (videoLoading) {
+    return <DataState status="loading" />;
+  }
+
+  const notFound =
+    typeof videoError === 'object' &&
+    videoError !== null &&
+    'status' in videoError &&
+    videoError.status === 404;
+
+  if (videoError && !notFound) {
+    return (
+      <DataState
+        status="error"
+        error={getApiErrorDetails(videoError, 'Video details could not be loaded.').message}
+      />
+    );
+  }
+
+  if (notFound || !video) {
     return (
       <>
         <PageHeading title="Video not found" />

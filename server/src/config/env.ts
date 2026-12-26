@@ -106,6 +106,7 @@ export const env = {
   MONGODB_URI: mongodbUri,
   PORT: port,
   NODE_ENV: nodeEnv,
+  YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY?.trim() || null,
   CLIENT_URL: clientUrl,
   ACCESS_TOKEN_SECRET: resolvedAccessTokenSecret,
   REFRESH_TOKEN_SECRET: resolvedRefreshTokenSecret,

@@ -12,9 +12,9 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-**Day 1, Phase A email authentication, and Day 3 dashboard UI are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard defaults to a disconnected channel state and provides a development-only sample-data preview.
+**Day 1, Phase A email authentication, Day 3 dashboard UI, and Day 4 public YouTube channel integration are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel/video data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
 
-Day 4 YouTube OAuth and channel/video data integration are pending. Google sign-in is postponed until after Day 15.
+YouTube OAuth is not part of the public-data integration. Google sign-in is postponed until after Day 15.
 
 ### Completed
 
@@ -26,7 +26,8 @@ Day 4 YouTube OAuth and channel/video data integration are pending. Google sign-
 - Auth persistence uses SHA-256 token hashes and single-use email tokens; passwords are bcryptjs-hashed only when set or changed. Access tokens stay in client memory; refresh tokens use a secure HttpOnly cookie.
 - Backend security middleware: Helmet, allowlisted credentialed CORS, body-size limit, independent per-route auth rate limits, cookie parsing, and token-free Morgan request logs.
 - Frontend auth: Redux Toolkit/RTK Query, single-flight refresh-on-load under React StrictMode, mutex-protected refresh retry, transient-refresh retry UI, guest/protected routes, and responsive branded forms.
-- Day 3 dashboard UI: protected responsive overview, video list with search/sort, video details, account/channel settings and profile analytics, avatar account menu, disabled upcoming navigation, and a development-only sample preview. The Profile page validates YouTube channel link formats locally; preview analytics use sample data only. No YouTube API or OAuth integration is included.
+- Day 3 dashboard UI: protected responsive overview, video list with search/sort, video details, account/channel settings and profile analytics, avatar account menu, disabled upcoming navigation, and a development-only sample preview. The Profile page validates YouTube channel link formats locally; preview analytics use sample data only. Day 3 did not include YouTube API or OAuth integration.
+- Day 4 public YouTube data: protected, user-scoped channel and video routes; strict channel-link parsing; server-only optional API key; latest 50 uploaded videos; normalized public counts/durations; per-user refresh limits and atomic cooldown; transactional upserts preserve prior data on fetch failure; data older than 30 days is hidden pending refresh. Client screens use RTK Query through `useChannelData`, show public-data freshness, and support connect, refresh, disconnect, pagination, search, and sorting. OAuth is not included.
 - Database-free server tests cover token helpers, password hashing, request validation, and auth rate-limit separation.
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
@@ -55,9 +56,15 @@ Verified on 2026-12-26:
 - Server: `npm test` passed (7 tests).
 - `git diff --check` passed.
 
+Day 4 verification:
+
+- Server: `npm test` passed (14 tests), `npm run typecheck`, and `npm run build`.
+- Client: `npm run typecheck` and `npm run build`; production output excludes sample fixtures and preview labels.
+- `git diff --check` passed.
+
 ### Pending
 
-- Day 4: YouTube OAuth and channel/video data integration.
+- YouTube OAuth is not included in the public-data channel integration.
 - Google sign-in is postponed until after Day 15.
 
 ## Tech stack
@@ -89,9 +96,9 @@ Verified on 2026-12-26:
 │       ├── pages/Home.tsx
 │       ├── pages/{auth pages,DashboardPage,VideosPage,VideoDetailPage,SettingsPage,ProfilePage}.tsx
 │       ├── components/{Brand,auth/*,dashboard/*}.tsx
-│       ├── hooks/useChannelData.tsx
+│       ├── hooks/{useChannelData.tsx,sampleChannelData.ts}
 │       ├── features/auth/authSlice.ts
-│       ├── services/{apiClient,authApi}.ts
+│       ├── services/{apiClient,authApi,channelApi}.ts
 │       ├── store/{store,hooks}.ts
 │       └── types/{auth,youtube}.ts
 └── server/
@@ -103,13 +110,13 @@ Verified on 2026-12-26:
         ├── app.ts
         ├── server.ts
         ├── config/{env,db}.ts
-        ├── routes/{index.routes,auth.routes}.ts
-        ├── controller/{health,auth}.controller.ts
-        ├── dao/user.dao.ts
-        ├── models/User.ts
-        ├── middleware/{auth*,error,notFound,validateRequest}.ts
-        ├── services/email.service.ts
-        ├── types/{auth.types,express}.*
+        ├── routes/{index.routes,auth.routes,channel.routes}.ts
+        ├── controller/{health,auth,channel}.controller.ts
+        ├── dao/{user,channel}.dao.ts
+        ├── models/{User,Channel,Video}.ts
+        ├── middleware/{auth*,channelAccess,channelValidators,error,notFound,validateRequest}.ts
+        ├── services/{email,youtube}.service.ts
+        ├── types/{auth.types,channel.types,express}.*
         └── utils/{AppError,apiResponse,asyncHandler,authTokens,password,refreshTokenState}.ts
 ```
 
@@ -127,13 +134,15 @@ Both `package-lock.json` files and the remaining project configuration files are
 - Redux stores access tokens in memory only. RTK Query runs one shared refresh on app load, including React StrictMode remounts, and uses `async-mutex` to serialize one refresh-and-retry after an eligible 401. A refresh 429/network/5xx error preserves auth state and offers an explicit retry instead of redirecting to login.
 - Vite proxies `/api` to `API_TARGET`, defaulting to `http://localhost:5000`. Compose sets it to `http://server:5000` and runs Vite with `--host 0.0.0.0`.
 - Compose bind-mounts client and server source for development reloads. The server requires `server/.env` via `env_file`; do not commit it.
-- Dashboard screens read channel and video data through `useChannelData`. The default state is disconnected; its sample fixtures and preview controls are development-only and are excluded from production builds. Preview starts from the disconnected state and can be exited from its banner.
-- Profile channel-link validation is local only and displays a "Live data is coming next" message for valid formats. Sample profile totals, chart, and sortable video table are derived from `useChannelData`; public-data growth or period comparisons are not shown.
+- Dashboard screens read channel and video data through RTK Query and `useChannelData`. The default state is disconnected. Sample fixtures are dynamically loaded only in development, clearly labelled, and excluded from production builds; preview starts from the disconnected state and can be exited from its banner.
+- Profile connects through the protected channel API. Its sample preview totals, chart, and sortable video table remain separate from real data. Public-data growth or period comparisons are not shown.
+- YouTube API access uses only the optional server-side `YOUTUBE_API_KEY`, sent in the `X-goog-api-key` header. The API key is never sent to the client or included in URLs/logs/errors. Without the key, channel routes return HTTP 503 while the application can still start.
+- Channel and video persistence is scoped to the authenticated user. Refresh fetches complete before transactional replacement, so failed fetches preserve stored data. Refresh locks and per-user rate limits prevent concurrent/excess requests; data older than 30 days is not served.
 - The root `.gitignore` already contained rules for `node_modules`, `dist`, and `.env` and was left unchanged.
 
 ## Environment
 
-The server reads `MONGODB_URI`, `PORT`, `NODE_ENV`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_URL`, and optional SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). Production requires distinct unique random token secrets of at least 32 characters, `CLIENT_URL`, and complete SMTP settings. Google OAuth variables are not read or required in Phase A. Keep actual values only in the ignored local `server/.env`.
+The server reads `MONGODB_URI`, `PORT`, `NODE_ENV`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_URL`, optional `YOUTUBE_API_KEY`, and optional SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). Production requires distinct unique random token secrets of at least 32 characters, `CLIENT_URL`, and complete SMTP settings. `YOUTUBE_API_KEY` is optional; channel routes return 503 when it is absent. Google OAuth variables are not read or required. Keep actual values only in the ignored local `server/.env`.
 
 ## API
 
@@ -154,6 +163,18 @@ Errors use `{ "success": false, "message": "...", "errors": [] }`. A disconnecte
 ### Phase A auth
 
 The router at `/api/v1/auth` exposes register, verify-email, resend-verification, login, refresh, logout, me, forgot-password, and reset-password. Validation failures use `{ "success": false, "message": "...", "errors": [{ "field": "...", "message": "..." }] }`. Login returns the same `Invalid credentials` 401 for a missing account or wrong password; correct credentials for an unverified account return 403. Resend and forgot-password responses do not disclose whether an account exists.
+
+### Public YouTube channel data
+
+The protected router at `/api/v1/channel` exposes:
+
+- `POST /api/v1/channel` with `{ "url": "youtube.com/@handle" }` or a `youtube.com/channel/UC…` URL to connect one channel for the authenticated user.
+- `GET /api/v1/channel` for the user's connection state; an unconnected channel returns HTTP 200 with `connected: false`.
+- `POST /api/v1/channel/refresh` and `DELETE /api/v1/channel` to refresh or disconnect (deleting the user's stored channel/videos).
+- `GET /api/v1/channel/videos` with `page`, `limit`, `search`, `sortBy` (`publishedAt`, `views`, `likes`, `comments`, `title`), and `order` (`asc`, `desc`) query parameters.
+- `GET /api/v1/channel/videos/:videoId` for a video belonging to that user's connected channel.
+
+Responses use the common API envelope. Channel/video responses include `fetchedAt`; stale data older than 30 days is not returned. YouTube supplies only public channel data and the latest 50 uploaded videos; hidden subscriber, like, and comment counts are represented as `null`. No `search.list`, OAuth flow, or client-side API-key use is implemented. Refresh requests are subject to per-user rate limits and an atomic 60-second cooldown.
 
 ## Useful commandsa
 

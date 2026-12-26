@@ -7,6 +7,7 @@ import { clearCredentials } from '../../features/auth/authSlice';
 import { useLogoutMutation, useMeQuery } from '../../services/authApi';
 import { useAppDispatch } from '../../store/hooks';
 import { getApiErrorDetails } from '../../utils/apiErrors';
+import { formatDateTime } from './DashboardUI';
 import './dashboard.css';
 
 const primaryNavigation = [
@@ -59,7 +60,14 @@ function DashboardLayoutContent() {
   const [logoutError, setLogoutError] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const { isSampleData, setPreviewEnabled } = useChannelData();
+  const {
+    channel,
+    fetchedAt,
+    isConnected,
+    isSampleData,
+    setPreviewEnabled,
+    stale,
+  } = useChannelData({ loadVideos: false });
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const avatarButtonRef = useRef<HTMLButtonElement>(null);
@@ -262,19 +270,29 @@ function DashboardLayoutContent() {
         </header>
 
         <main className="dashboard-main" id="dashboard-main" ref={mainRef} tabIndex={-1}>
-          {isSampleData && (
+          {!isSampleData && isConnected && stale && (
+            <div className="dashboard-stale-banner" role="status">
+              <span>Public data needs a successful refresh before it can be shown.</span>
+              <Link to="/dashboard/settings">Open Settings</Link>
+            </div>
+          )}
+          {!isSampleData && isConnected && !stale && channel && fetchedAt && (
+            <div className="dashboard-public-banner" role="status">
+              <strong>Public data</strong>
+              <span>Updated {formatDateTime(fetchedAt)}</span>
+            </div>
+          )}
+          {import.meta.env.DEV && isSampleData && (
             <div className="dashboard-sample-banner" role="status">
               <strong>Sample data preview</strong>
               <span>This is demonstration data, not a connected YouTube channel.</span>
-              {import.meta.env.DEV && (
-                <button
-                  className="dashboard-exit-preview"
-                  type="button"
-                  onClick={() => setPreviewEnabled(false)}
-                >
-                  Exit preview
-                </button>
-              )}
+              <button
+                className="dashboard-exit-preview"
+                type="button"
+                onClick={() => setPreviewEnabled(false)}
+              >
+                Exit preview
+              </button>
             </div>
           )}
           {(profileError || logoutError) && (

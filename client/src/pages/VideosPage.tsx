@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ChannelConnectionEmptyState,
   DataState,
   EmptyState,
   PageHeading,
+  StaleChannelState,
   VideoLink,
 } from '../components/dashboard/DashboardUI';
 import { useChannelData } from '../hooks/useChannelData';
-import type { Video } from '../types/youtube';
 
 type VideoSort = 'date' | 'views' | 'title';
 
@@ -17,40 +17,33 @@ function getVideoSort(value: string): VideoSort {
   return 'date';
 }
 
-function sortVideos(videos: Video[], sort: VideoSort): Video[] {
-  return videos.slice().sort((a, b) => {
-    if (sort === 'title') return a.snippet.title.localeCompare(b.snippet.title);
-    if (sort === 'views') {
-      return Number(b.statistics.viewCount ?? 0) - Number(a.statistics.viewCount ?? 0);
-    }
-    return new Date(b.snippet.publishedAt).getTime() - new Date(a.snippet.publishedAt).getTime();
-  });
-}
-
 export default function VideosPage() {
-  const { status, error, channel, videos } = useChannelData();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<VideoSort>('date');
-
-  const visibleVideos = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-    return sortVideos(
-      videos.filter((video) => video.snippet.title.toLocaleLowerCase().includes(query)),
-      sort,
-    );
-  }, [search, sort, videos]);
+  const [page, setPage] = useState(1);
+  const { status, error, channel, videos, pagination, stale } = useChannelData({
+    page,
+    limit: 20,
+    search,
+    sortBy: sort === 'date' ? 'publishedAt' : sort,
+    order: 'desc',
+  });
 
   return (
     <>
       <PageHeading title="Videos" description="Browse and search your published videos." />
       {status !== 'ready' ? (
         <DataState status={status} error={error} />
+      ) : stale ? (
+        <StaleChannelState />
       ) : !channel ? (
         <ChannelConnectionEmptyState />
-      ) : videos.length === 0 ? (
+      ) : pagination.total === 0 ? (
         <EmptyState
-          title="No videos yet"
-          description="Published videos from your channel will appear here."
+          title={search.trim() ? 'No matching videos' : 'No videos yet'}
+          description={search.trim()
+            ? 'Try another search to find a video.'
+            : 'Published videos from your channel will appear here.'}
           action={<Link className="dashboard-back-link" to="/dashboard/settings">View channel connection</Link>}
         />
       ) : (
@@ -63,14 +56,20 @@ export default function VideosPage() {
               type="search"
               placeholder="Search videos"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
             />
             <label className="sr-only" htmlFor="video-sort">Sort videos</label>
             <select
               className="dashboard-sort"
               id="video-sort"
               value={sort}
-              onChange={(event) => setSort(getVideoSort(event.target.value))}
+              onChange={(event) => {
+                setSort(getVideoSort(event.target.value));
+                setPage(1);
+              }}
             >
               <option value="date">Newest first</option>
               <option value="views">Most views</option>
@@ -78,19 +77,33 @@ export default function VideosPage() {
             </select>
           </div>
           <p className="dashboard-result-count" aria-live="polite">
-            {visibleVideos.length} {visibleVideos.length === 1 ? 'video' : 'videos'}
+            {pagination.total} {pagination.total === 1 ? 'video' : 'videos'}
             {search.trim() ? ' found' : ''}
           </p>
-          {visibleVideos.length > 0 ? (
+          {videos.length > 0 ? (
             <div className="dashboard-video-list">
-              {visibleVideos.map((video) => <VideoLink key={video.id} video={video} />)}
+              {videos.map((video) => <VideoLink key={video.id} video={video} />)}
             </div>
-          ) : (
-            <EmptyState
-              title="No matching videos"
-              description="Try another search to find a video."
-            />
-          )}
+          ) : null}
+          <nav className="dashboard-pagination" aria-label="Video pages">
+            <button
+              className="dashboard-button dashboard-button-secondary"
+              type="button"
+              disabled={pagination.page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              Previous
+            </button>
+            <span>Page {pagination.page} of {Math.max(1, pagination.totalPages)}</span>
+            <button
+              className="dashboard-button dashboard-button-secondary"
+              type="button"
+              disabled={pagination.page >= pagination.totalPages}
+              onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))}
+            >
+              Next
+            </button>
+          </nav>
         </>
       )}
     </>

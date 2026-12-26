@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Video } from '../../types/youtube';
 import { useChannelData } from '../../hooks/useChannelData';
+import { getApiErrorDetails } from '../../utils/apiErrors';
 
 export function PageHeading({
   title,
@@ -23,16 +24,24 @@ export function PageHeading({
   );
 }
 
-export function formatCount(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === '') return 'Hidden';
-  const count = Number(value);
-  return Number.isFinite(count) ? new Intl.NumberFormat('en-US').format(count) : value;
+export function formatCount(value: number | null | undefined): string {
+  if (value === null || value === undefined) return 'Hidden';
+  return Number.isFinite(value) ? new Intl.NumberFormat('en-US').format(value) : 'Hidden';
 }
 
 export function formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Date unavailable';
   return new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
+}
+
+export function formatDateTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Date unavailable';
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
 }
 
 export function StatCard({ label, value }: { label: string; value: string }) {
@@ -83,17 +92,15 @@ export function EmptyState({
 }
 
 export function ChannelConnectionEmptyState() {
-  const { setPreviewEnabled } = useChannelData();
+  const { setPreviewEnabled } = useChannelData({ loadVideos: false });
 
   return (
     <EmptyState
       title="Connect your YouTube channel"
-      description="Your channel summary and videos will appear here after channel connection is available."
+      description="Connect a public channel link to load its latest public data."
       action={
         <>
-          <button className="dashboard-button" type="button" disabled>
-            Connect YouTube channel <span>Coming next</span>
-          </button>
+          <ChannelConnectionForm />
           {import.meta.env.DEV && (
             <button
               className="dashboard-preview-button"
@@ -106,6 +113,67 @@ export function ChannelConnectionEmptyState() {
         </>
       }
     />
+  );
+}
+
+export function ChannelConnectionForm({ buttonLabel = 'Connect channel' }: { buttonLabel?: string }) {
+  const { connectChannel, isConnecting } = useChannelData({ loadVideos: false });
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError('');
+    try {
+      await connectChannel(url);
+      setUrl('');
+    } catch (requestError: unknown) {
+      const details = getApiErrorDetails(requestError, 'The channel could not be connected.');
+      setError(details.fields.url ?? details.message);
+    }
+  };
+
+  return (
+    <form className="dashboard-connect-form" onSubmit={(event) => void submit(event)} noValidate>
+      <label htmlFor="dashboard-channel-link">YouTube channel link</label>
+      <div className="dashboard-connect-controls">
+        <input
+          id="dashboard-channel-link"
+          type="text"
+          autoComplete="url"
+          inputMode="url"
+          placeholder="youtube.com/@handle"
+          value={url}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'dashboard-channel-error' : 'dashboard-channel-hint'}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            setError('');
+          }}
+        />
+        <button className="dashboard-button" type="submit" disabled={isConnecting || !url.trim()}>
+          {isConnecting ? 'Loading channel…' : buttonLabel}
+        </button>
+      </div>
+      {error ? (
+        <p className="dashboard-connect-error" id="dashboard-channel-error" role="alert">{error}</p>
+      ) : (
+        <p className="dashboard-connect-hint" id="dashboard-channel-hint">
+          Use youtube.com/@handle or youtube.com/channel/UC… .
+        </p>
+      )}
+    </form>
+  );
+}
+
+export function StaleChannelState({ showSettingsLink = true }: { showSettingsLink?: boolean } = {}) {
+  return (
+    <section className="dashboard-status" role="status">
+      <p>Channel data is older than 30 days and is hidden until a refresh succeeds.</p>
+      {showSettingsLink && (
+        <Link className="dashboard-back-link" to="/dashboard/settings">Refresh channel data in Settings</Link>
+      )}
+    </section>
   );
 }
 

@@ -25,11 +25,12 @@ export interface Channel {
     thumbnails?: YouTubeThumbnails;
   };
   statistics: {
-    viewCount: string | null;
-    subscriberCount: string | null;
+    viewCount: number | null;
+    subscriberCount: number | null;
     hiddenSubscriberCount: boolean;
-    videoCount: string | null;
+    videoCount: number | null;
   };
+  fetchedAt?: string;
 }
 
 export interface Video {
@@ -48,9 +49,12 @@ export interface Video {
     liveBroadcastContent?: 'none' | 'upcoming' | 'live';
   };
   statistics: {
-    viewCount: string | null;
-    likeCount: string | null;
-    commentCount: string | null;
-    favoriteCount?: string;
+    viewCount: number | null;
+    likeCount: number | null;
+    commentCount: number | null;
+  };
+  contentDetails: {
+    duration: string;
+    durationSeconds: number | null;
   };
 }

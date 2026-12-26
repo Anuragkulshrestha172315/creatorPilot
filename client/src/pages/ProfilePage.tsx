@@ -1,7 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { DataState, PageHeading, StatCard, formatCount, formatDate } from '../components/dashboard/DashboardUI';
+import {
+  DataState,
+  PageHeading,
+  StatCard,
+  StaleChannelState,
+  formatCount,
+  formatDate,
+} from '../components/dashboard/DashboardUI';
 import { useChannelData } from '../hooks/useChannelData';
 import type { Video } from '../types/youtube';
+import { getApiErrorDetails } from '../utils/apiErrors';
 
 type VideoMetric = 'viewCount' | 'likeCount' | 'commentCount';
 type SortDirection = 'asc' | 'desc';
@@ -23,13 +31,15 @@ function isYouTubeChannelLink(value: string): boolean {
       !['http:', 'https:'].includes(url.protocol) ||
       url.username ||
       url.password ||
-      url.port
+      url.port ||
+      url.search ||
+      url.hash
     ) {
       return false;
     }
 
     return /^\/@[A-Za-z0-9._-]+\/?$/.test(url.pathname) ||
-      /^\/channel\/[A-Za-z0-9_-]+\/?$/.test(url.pathname);
+      /^\/channel\/UC[A-Za-z0-9_-]{22}\/?$/.test(url.pathname);
   } catch {
     return false;
   }
@@ -37,36 +47,30 @@ function isYouTubeChannelLink(value: string): boolean {
 
 function metricNumber(video: Video, metric: VideoMetric): number | null {
   const value = video.statistics[metric];
-  if (value === null || value === '') return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
+  return value !== null && Number.isFinite(value) ? value : null;
 }
 
 function totalMetric(videos: Video[], metric: Exclude<VideoMetric, 'viewCount'>): string {
   const visibleValues = videos
     .map((video) => video.statistics[metric])
-    .filter((value): value is string => value !== null && value !== '');
+    .filter((value): value is number => value !== null && Number.isFinite(value));
 
   if (visibleValues.length === 0 && videos.some((video) => video.statistics[metric] === null)) {
     return 'Hidden';
   }
 
-  const total = visibleValues.reduce((sum, value) => {
-    const number = Number(value);
-    return Number.isFinite(number) ? sum + number : sum;
-  }, 0);
+  const total = visibleValues.reduce((sum, value) => sum + value, 0);
 
-  return formatCount(String(total));
+  return formatCount(total);
 }
 
 function ProfileConnectionForm() {
+  const { connectChannel, isConnecting } = useChannelData({ loadVideos: false });
   const [channelLink, setChannelLink] = useState('');
   const [error, setError] = useState('');
-  const [showLiveMessage, setShowLiveMessage] = useState(false);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setShowLiveMessage(false);
 
     if (!isYouTubeChannelLink(channelLink)) {
       setError('Enter a YouTube channel link using youtube.com/@handle or youtube.com/channel/ID.');
@@ -74,14 +78,20 @@ function ProfileConnectionForm() {
     }
 
     setError('');
-    setShowLiveMessage(true);
+    try {
+      await connectChannel(channelLink);
+      setChannelLink('');
+    } catch (requestError: unknown) {
+      const details = getApiErrorDetails(requestError, 'The channel could not be connected.');
+      setError(details.fields.url ?? details.message);
+    }
   };
 
   return (
     <section className="profile-link-card" aria-labelledby="profile-connect-title">
       <h2 id="profile-connect-title">Paste your YouTube channel link</h2>
       <p>Use a channel handle link or a channel ID link.</p>
-      <form className="profile-link-form" onSubmit={submit} noValidate>
+      <form className="profile-link-form" onSubmit={(event) => void submit(event)} noValidate>
         <label htmlFor="youtube-channel-link">YouTube channel link</label>
         <div className="profile-link-controls">
           <input
@@ -93,12 +103,13 @@ function ProfileConnectionForm() {
             onChange={(event) => {
               setChannelLink(event.target.value);
               setError('');
-              setShowLiveMessage(false);
             }}
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'profile-link-error' : 'profile-link-help'}
           />
-          <button className="dashboard-button" type="submit">Show channel</button>
+          <button className="dashboard-button" type="submit" disabled={isConnecting || !channelLink.trim()}>
+            {isConnecting ? 'Loading channel…' : 'Show channel'}
+          </button>
         </div>
         {error ? (
           <p className="profile-form-error" id="profile-link-error" role="alert">{error}</p>
@@ -108,9 +119,6 @@ function ProfileConnectionForm() {
           </p>
         )}
       </form>
-      {showLiveMessage && (
-        <p className="profile-live-message" role="status">Live data is coming next.</p>
-      )}
     </section>
   );
 }
@@ -219,7 +227,9 @@ function ConnectedProfile() {
         <div className="profile-channel-copy">
           <h2>{channel.snippet.title}</h2>
           <p>{channel.snippet.customUrl ?? channel.id}</p>
-          {isSampleData && <span className="profile-sample-label">Sample channel</span>}
+          {import.meta.env.DEV && isSampleData && (
+            <span className="profile-sample-label">Sample channel</span>
+          )}
         </div>
       </section>
 
@@ -331,10 +341,19 @@ function ConnectedProfile() {
 }
 
 export default function ProfilePage() {
-  const { status, error, channel, isConnected } = useChannelData();
+  const { status, error, channel, isConnected, stale } = useChannelData({ loadVideos: false });
 
   if (status !== 'ready') {
     return <DataState status={status} error={error} />;
+  }
+
+  if (stale) {
+    return (
+      <>
+        <PageHeading title="Profile" description="Refresh channel data to continue." />
+        <StaleChannelState />
+      </>
+    );
   }
 
   return isConnected && channel ? (

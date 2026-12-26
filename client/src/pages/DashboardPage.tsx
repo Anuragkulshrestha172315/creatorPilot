@@ -1,16 +1,29 @@
 import { Link } from 'react-router-dom';
-import { DataState, PageHeading, StatCard, VideoLink, formatCount } from '../components/dashboard/DashboardUI';
-import { ChannelConnectionEmptyState } from '../components/dashboard/DashboardUI';
+import {
+  ChannelConnectionEmptyState,
+  DataState,
+  PageHeading,
+  StaleChannelState,
+  StatCard,
+  VideoLink,
+  formatCount,
+} from '../components/dashboard/DashboardUI';
 import { useChannelData } from '../hooks/useChannelData';
 
 export default function DashboardPage() {
-  const { status, error, channel, videos } = useChannelData();
+  const { status, error, channel, videos, stale } = useChannelData({
+    limit: 3,
+    sortBy: 'publishedAt',
+    order: 'desc',
+  });
 
   return (
     <>
       <PageHeading title="Overview" description="Your channel at a glance." />
       {status !== 'ready' ? (
         <DataState status={status} error={error} />
+      ) : stale ? (
+        <StaleChannelState />
       ) : !channel ? (
         <ChannelConnectionEmptyState />
       ) : (
@@ -19,7 +32,7 @@ export default function DashboardPage() {
             <StatCard
               label="Subscribers"
               value={
-                channel.statistics.hiddenSubscriberCount
+                channel.statistics.hiddenSubscriberCount || channel.statistics.subscriberCount === null
                   ? 'Hidden'
                   : formatCount(channel.statistics.subscriberCount)
               }

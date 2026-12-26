@@ -1,115 +1,274 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  useConnectChannelMutation,
+  useDisconnectChannelMutation,
+  useGetChannelQuery,
+  useGetChannelVideoQuery,
+  useGetChannelVideosQuery,
+  useRefreshChannelMutation,
+  type ChannelSortBy,
+  type ChannelSortOrder,
+  type VideoListArgs,
+} from '../services/channelApi';
+import { useAppSelector } from '../store/hooks';
+import { getApiErrorDetails } from '../utils/apiErrors';
 import type { Channel, Video } from '../types/youtube';
 
-interface ChannelData {
+interface PreviewState {
+  previewEnabled: boolean;
+  isSampleData: boolean;
+  sampleData: { channel: Channel; videos: Video[] } | null;
+  sampleDataError: boolean;
+  setPreviewEnabled: (enabled: boolean) => void;
+}
+
+interface ChannelDataOptions {
+  page?: number;
+  limit?: number;
+  search?: string;
+  sortBy?: ChannelSortBy;
+  order?: ChannelSortOrder;
+  videoId?: string;
+  loadVideos?: boolean;
+}
+
+export interface ChannelData {
   status: 'loading' | 'error' | 'ready';
   error: string | null;
   isConnected: boolean;
   isSampleData: boolean;
+  stale: boolean;
+  fetchedAt: string | null;
   setPreviewEnabled: (enabled: boolean) => void;
   channel: Channel | null;
   videos: Video[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+  video: Video | null;
+  videoLoading: boolean;
+  videoError: unknown;
+  connectChannel: (url: string) => Promise<unknown>;
+  refreshChannel: () => Promise<unknown>;
+  disconnectChannel: () => Promise<unknown>;
+  isConnecting: boolean;
+  isRefreshing: boolean;
+  isDisconnecting: boolean;
+  connectError: unknown;
+  refreshError: unknown;
+  disconnectError: unknown;
 }
 
-const sampleThumbnail =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'%3E%3Crect width='320' height='180' fill='%23354a3c'/%3E%3Ccircle cx='245' cy='46' r='28' fill='%23c47b58'/%3E%3Cpath d='M0 128 Q80 78 160 128 T320 110 V180 H0Z' fill='%23687762'/%3E%3Cpath d='M0 153 Q90 112 170 150 T320 137 V180 H0Z' fill='%23252a25'/%3E%3C/svg%3E";
+const PreviewContext = createContext<PreviewState | null>(null);
+const defaultPagination = { page: 1, limit: 50, total: 0, totalPages: 0 };
 
-const sampleChannel: Channel = {
-  kind: 'youtube#channel',
-  id: 'sample-channel',
-  snippet: {
-    title: 'Field Notes Studio',
-    description: 'Sample channel for the CreatorPilot dashboard preview.',
-    customUrl: '@fieldnotesstudio',
-    publishedAt: '2021-06-12T10:00:00Z',
-    country: 'US',
-    thumbnails: { default: { url: sampleThumbnail, width: 88, height: 88 } },
-  },
-  statistics: {
-    viewCount: '1284500',
-    subscriberCount: '28400',
-    hiddenSubscriberCount: false,
-    videoCount: '86',
-  },
-};
+function getSampleDataPage(sampleVideos: Video[], args: VideoListArgs) {
+  const search = args.search?.trim().toLocaleLowerCase() ?? '';
+  const filtered = sampleVideos
+    .filter((video) =>
+      `${video.snippet.title} ${video.snippet.description}`.toLocaleLowerCase().includes(search),
+    )
+    .slice()
+    .sort((a, b) => {
+      let difference: number;
+      if (args.sortBy === 'title') {
+        difference = a.snippet.title.localeCompare(b.snippet.title);
+      } else if (args.sortBy === 'publishedAt') {
+        difference = a.snippet.publishedAt.localeCompare(b.snippet.publishedAt);
+      } else {
+        const key =
+          args.sortBy === 'views'
+            ? 'viewCount'
+            : args.sortBy === 'likes'
+              ? 'likeCount'
+              : 'commentCount';
+        difference = (a.statistics[key] ?? -1) - (b.statistics[key] ?? -1);
+      }
+      return (args.order === 'asc' ? difference : -difference) ||
+        a.snippet.title.localeCompare(b.snippet.title);
+    });
+  const start = (args.page - 1) * args.limit;
 
-const sampleVideos: Video[] = [
-  {
-    kind: 'youtube#video',
-    id: 'sample-video-01',
-    snippet: {
-      publishedAt: '2026-12-08T15:00:00Z',
-      channelId: sampleChannel.id,
-      title: 'A slower morning in the mountains',
-      description: 'Sample video data for the CreatorPilot dashboard preview.',
-      thumbnails: { high: { url: sampleThumbnail, width: 480, height: 360 } },
-      channelTitle: sampleChannel.snippet.title,
-      tags: ['sample'],
-      categoryId: '22',
-      liveBroadcastContent: 'none',
+  return {
+    videos: filtered.slice(start, start + args.limit),
+    pagination: {
+      page: args.page,
+      limit: args.limit,
+      total: filtered.length,
+      totalPages: Math.ceil(filtered.length / args.limit),
     },
-    statistics: { viewCount: '18420', likeCount: '1320', commentCount: '94' },
-  },
-  {
-    kind: 'youtube#video',
-    id: 'sample-video-02',
-    snippet: {
-      publishedAt: '2026-11-24T15:00:00Z',
-      channelId: sampleChannel.id,
-      title: 'How I plan a month of thoughtful videos',
-      description: 'Sample video data for the CreatorPilot dashboard preview.',
-      thumbnails: { high: { url: sampleThumbnail, width: 480, height: 360 } },
-      channelTitle: sampleChannel.snippet.title,
-      tags: ['sample'],
-      categoryId: '22',
-      liveBroadcastContent: 'none',
-    },
-    statistics: { viewCount: '26781', likeCount: '2108', commentCount: '176' },
-  },
-  {
-    kind: 'youtube#video',
-    id: 'sample-video-03',
-    snippet: {
-      publishedAt: '2026-10-19T15:00:00Z',
-      channelId: sampleChannel.id,
-      title: 'A small studio refresh, one shelf at a time',
-      description: 'Sample video data for the CreatorPilot dashboard preview.',
-      thumbnails: { high: { url: sampleThumbnail, width: 480, height: 360 } },
-      channelTitle: sampleChannel.snippet.title,
-      tags: ['sample'],
-      categoryId: '22',
-      liveBroadcastContent: 'none',
-    },
-    statistics: { viewCount: '9126', likeCount: null, commentCount: null },
-  },
-];
-
-const ChannelDataContext = createContext<ChannelData | null>(null);
+  };
+}
 
 export function ChannelDataProvider({ children }: { children: ReactNode }) {
   const [previewEnabled, setPreviewEnabledState] = useState(false);
+  const [sampleData, setSampleData] = useState<{ channel: Channel; videos: Video[] } | null>(null);
+  const [sampleDataError, setSampleDataError] = useState(false);
   const canPreview = import.meta.env.DEV;
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let active = true;
+    void import('./sampleChannelData')
+      .then(({ sampleChannel, sampleVideos }) => {
+        if (active) setSampleData({ channel: sampleChannel, videos: sampleVideos });
+      })
+      .catch(() => {
+        if (active) setSampleDataError(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setPreviewEnabled = useCallback(
+    (enabled: boolean) => setPreviewEnabledState(canPreview && enabled),
+    [canPreview],
+  );
   const isSampleData = canPreview && previewEnabled;
+  const value = useMemo(
+    () => ({
+      previewEnabled: isSampleData,
+      isSampleData,
+      sampleData,
+      sampleDataError,
+      setPreviewEnabled,
+    }),
+    [isSampleData, sampleData, sampleDataError, setPreviewEnabled],
+  );
 
-  const value: ChannelData = {
-    status: 'ready',
-    error: null,
-    isConnected: isSampleData,
-    isSampleData,
-    setPreviewEnabled: (enabled) => setPreviewEnabledState(canPreview && enabled),
-    channel: isSampleData ? sampleChannel : null,
-    videos: isSampleData ? sampleVideos : [],
-  };
-
-  return <ChannelDataContext.Provider value={value}>{children}</ChannelDataContext.Provider>;
+  return <PreviewContext.Provider value={value}>{children}</PreviewContext.Provider>;
 }
 
-export function useChannelData(): ChannelData {
-  const data = useContext(ChannelDataContext);
-
-  if (!data) {
+export function useChannelData(options: ChannelDataOptions = {}): ChannelData {
+  const preview = useContext(PreviewContext);
+  if (!preview) {
     throw new Error('useChannelData must be used within a ChannelDataProvider.');
   }
 
-  return data;
+  const userId = useAppSelector((state) => state.auth.user?.id ?? '');
+  const isSampleData = preview.isSampleData;
+  const page = options.page ?? 1;
+  const limit = options.limit ?? 50;
+  const sortBy = options.sortBy ?? 'publishedAt';
+  const order = options.order ?? 'desc';
+  const queryArgs: VideoListArgs = {
+    userId,
+    page,
+    limit,
+    sortBy,
+    order,
+    ...(options.search?.trim() ? { search: options.search.trim() } : {}),
+  };
+  const shouldLoadVideos = options.loadVideos !== false && !options.videoId;
+  const channelQuery = useGetChannelQuery(userId, { skip: !userId || isSampleData });
+  const channelState = channelQuery.currentData?.data;
+  const connected = isSampleData || Boolean(channelState?.connected);
+  const stale = !isSampleData && Boolean(channelState?.stale);
+  const canLoadRealData =
+    Boolean(userId) && Boolean(channelState?.connected) && !channelState?.stale && !isSampleData;
+  const videosQuery = useGetChannelVideosQuery(queryArgs, {
+    skip: !canLoadRealData || !shouldLoadVideos,
+  });
+  const videoQuery = useGetChannelVideoQuery(
+    { userId, videoId: options.videoId ?? '' },
+    { skip: !canLoadRealData || !options.videoId },
+  );
+  const [connectMutation, connectResult] = useConnectChannelMutation();
+  const [refreshMutation, refreshResult] = useRefreshChannelMutation();
+  const [disconnectMutation, disconnectResult] = useDisconnectChannelMutation();
+
+  const samplePage = useMemo(
+    () => preview.sampleData
+      ? getSampleDataPage(preview.sampleData.videos, queryArgs)
+      : { videos: [], pagination: { ...defaultPagination, page, limit } },
+    [limit, page, preview.sampleData, queryArgs],
+  );
+  const channel = isSampleData
+    ? preview.sampleData?.channel ?? null
+    : channelState?.channel ?? null;
+  const videos = isSampleData ? samplePage.videos : videosQuery.currentData?.data.videos ?? [];
+  const video = isSampleData
+    ? preview.sampleData?.videos.find((entry) => entry.id === options.videoId) ?? null
+    : videoQuery.currentData?.data.video ?? null;
+  const previewLoading = isSampleData && !preview.sampleData && !preview.sampleDataError;
+  const isLoading =
+    channelQuery.isLoading ||
+    (channelQuery.isFetching && !channelQuery.currentData) ||
+    (canLoadRealData &&
+      ((shouldLoadVideos &&
+        (videosQuery.isLoading || (videosQuery.isFetching && !videosQuery.currentData))) ||
+        (Boolean(options.videoId) &&
+          (videoQuery.isLoading || (videoQuery.isFetching && !videoQuery.currentData)))));
+  const queryError = channelQuery.error ?? (shouldLoadVideos ? videosQuery.error : undefined);
+  const status = preview.sampleDataError && isSampleData
+    ? 'error'
+    : previewLoading
+      ? 'loading'
+      : isSampleData
+        ? 'ready'
+        : queryError
+          ? 'error'
+          : isLoading
+            ? 'loading'
+            : 'ready';
+  const error = preview.sampleDataError && isSampleData
+    ? 'Preview data could not be loaded.'
+    : queryError
+      ? getApiErrorDetails(queryError, 'Channel data could not be loaded.').message
+      : null;
+  const pagination = isSampleData
+    ? samplePage.pagination
+    : videosQuery.currentData?.data.pagination ?? { ...defaultPagination, page, limit };
+  const fetchedAt = isSampleData ? null : channelState?.fetchedAt ?? null;
+
+  const connectChannel = useCallback(
+    (url: string) => {
+      if (!userId) return Promise.reject(new Error('Authentication is required.'));
+      return connectMutation({ userId, url }).unwrap();
+    },
+    [connectMutation, userId],
+  );
+  const refreshChannel = useCallback(() => {
+    if (!userId) return Promise.reject(new Error('Authentication is required.'));
+    return refreshMutation({ userId }).unwrap();
+  }, [refreshMutation, userId]);
+  const disconnectChannel = useCallback(() => {
+    if (!userId) return Promise.reject(new Error('Authentication is required.'));
+    return disconnectMutation({ userId }).unwrap();
+  }, [disconnectMutation, userId]);
+
+  return {
+    status,
+    error,
+    isConnected: connected,
+    isSampleData,
+    stale,
+    fetchedAt,
+    setPreviewEnabled: preview.setPreviewEnabled,
+    channel,
+    videos,
+    pagination,
+    video,
+    videoLoading:
+      !isSampleData &&
+      (videoQuery.isLoading || (videoQuery.isFetching && !videoQuery.currentData)),
+    videoError: isSampleData ? null : videoQuery.error,
+    connectChannel,
+    refreshChannel,
+    disconnectChannel,
+    isConnecting: connectResult.isLoading,
+    isRefreshing: refreshResult.isLoading,
+    isDisconnecting: disconnectResult.isLoading,
+    connectError: connectResult.error,
+    refreshError: refreshResult.error,
+    disconnectError: disconnectResult.error,
+  };
 }

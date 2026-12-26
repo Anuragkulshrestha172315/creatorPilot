@@ -1,12 +1,54 @@
-import { ChannelConnectionEmptyState, DataState, PageHeading } from '../components/dashboard/DashboardUI';
+import { useState } from 'react';
+import {
+  ChannelConnectionEmptyState,
+  DataState,
+  PageHeading,
+  StaleChannelState,
+} from '../components/dashboard/DashboardUI';
 import { useChannelData } from '../hooks/useChannelData';
 import { useMeQuery } from '../services/authApi';
 import { getApiErrorDetails } from '../utils/apiErrors';
 
 export default function SettingsPage() {
   const { data, isLoading, error: accountError } = useMeQuery();
-  const { status, error, channel, isSampleData } = useChannelData();
+  const {
+    status,
+    error,
+    channel,
+    fetchedAt,
+    isSampleData,
+    stale,
+    refreshChannel,
+    disconnectChannel,
+    isRefreshing,
+    isDisconnecting,
+  } = useChannelData({ loadVideos: false });
+  const [actionError, setActionError] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
   const user = data?.data.user;
+
+  const refresh = async () => {
+    setActionError('');
+    setActionMessage('');
+    try {
+      await refreshChannel();
+      setActionMessage('Channel data refreshed.');
+    } catch (requestError: unknown) {
+      setActionError(getApiErrorDetails(requestError, 'Channel data could not be refreshed.').message);
+    }
+  };
+
+  const disconnect = async () => {
+    if (!window.confirm('Disconnect this YouTube channel and delete its saved data?')) return;
+    setActionError('');
+    setActionMessage('');
+    try {
+      await disconnectChannel();
+      setActionMessage('Channel disconnected.');
+    } catch (requestError: unknown) {
+      setActionError(getApiErrorDetails(requestError, 'The channel could not be disconnected.').message);
+    }
+  };
 
   return (
     <>
@@ -33,18 +75,50 @@ export default function SettingsPage() {
         <h2 id="channel-connection-title">Channel connection</h2>
         {status !== 'ready' ? (
           <DataState status={status} error={error} />
+        ) : stale ? (
+          <>
+            <StaleChannelState showSettingsLink={false} />
+            <button className="dashboard-button" type="button" onClick={refresh} disabled={isRefreshing}>
+              {isRefreshing ? 'Refreshing…' : 'Refresh channel'}
+            </button>
+          </>
         ) : channel ? (
-          <dl className="dashboard-account-card">
-            <div className="dashboard-account-row"><dt>Channel</dt><dd>{channel.snippet.title}</dd></div>
-            <div className="dashboard-account-row"><dt>Channel ID</dt><dd>{channel.id}</dd></div>
-            <div className="dashboard-account-row">
-              <dt>Connection</dt>
-              <dd>{isSampleData ? 'Sample preview only' : 'Connected'}</dd>
-            </div>
-          </dl>
+          <>
+            <dl className="dashboard-account-card">
+              <div className="dashboard-account-row"><dt>Channel</dt><dd>{channel.snippet.title}</dd></div>
+              <div className="dashboard-account-row"><dt>Channel ID</dt><dd>{channel.id}</dd></div>
+              <div className="dashboard-account-row">
+                <dt>Connection</dt>
+                <dd>{import.meta.env.DEV && isSampleData ? 'Sample preview only' : 'Connected'}</dd>
+              </div>
+              {!isSampleData && fetchedAt && (
+                <div className="dashboard-account-row">
+                  <dt>Last refreshed</dt>
+                  <dd>{new Date(fetchedAt).toLocaleString()}</dd>
+                </div>
+              )}
+            </dl>
+            {!isSampleData && (
+              <div className="dashboard-channel-actions">
+                <button className="dashboard-button" type="button" onClick={refresh} disabled={isRefreshing || isDisconnecting}>
+                  {isRefreshing ? 'Refreshing…' : 'Refresh channel'}
+                </button>
+                <button
+                  className="dashboard-button dashboard-button-secondary"
+                  type="button"
+                  onClick={() => void disconnect()}
+                  disabled={isRefreshing || isDisconnecting}
+                >
+                  {isDisconnecting ? 'Disconnecting…' : 'Disconnect channel'}
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <ChannelConnectionEmptyState />
         )}
+        {actionError && <p className="dashboard-status dashboard-status-error" role="alert">{actionError}</p>}
+        {actionMessage && <p className="dashboard-status" role="status">{actionMessage}</p>}
       </section>
     </>
   );
