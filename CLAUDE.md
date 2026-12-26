@@ -42,12 +42,10 @@ Verified on 2026-12-25:
 
 Docker verification:
 
-- Docker Engine running.
-- Docker CLI and Compose installed.
-- `docker compose config` passed.
-- Pending: Docker build and startup.
-- Pending: `docker compose ps` verification.
-- Pending: Runtime health check.
+- Docker setup verified: Engine running; Docker CLI and Compose installed; `docker compose config` passed.
+- Docker build and startup verified.
+- All 3 containers verified running with `docker compose ps`.
+- API health check verified.
 
 ## Tech stack
 
