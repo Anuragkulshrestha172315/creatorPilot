@@ -42,12 +42,69 @@ export interface VideoDetailData {
   fetchedAt: string;
 }
 
+export interface VideoComment {
+  id: string;
+  videoId: string;
+  text: string;
+  authorDisplayName: string;
+  publishedAt: string;
+  likeCount: number;
+  replyCount: number;
+  hasOwnerReply: boolean;
+}
+
+export type CommentImportStatus =
+  | 'not-imported'
+  | 'importing'
+  | 'completed'
+  | 'disabled'
+  | 'error';
+
+export interface VideoCommentStatusData {
+  videoId: string;
+  status: CommentImportStatus;
+  stale: boolean;
+  fetchedAt: string | null;
+  totalComments: number;
+  cooldownUntil: string | null;
+  isImporting: boolean;
+  message: string | null;
+}
+
+export interface VideoCommentsData {
+  videoId: string;
+  status: CommentImportStatus;
+  stale: boolean;
+  fetchedAt: string | null;
+  comments: VideoComment[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface VideoCommentsArgs {
+  userId: string;
+  videoId: string;
+  page: number;
+  limit: number;
+  search?: string;
+  sortBy: 'time' | 'likes';
+  order: ChannelSortOrder;
+}
+
 const userChannelTag = (userId: string) => [{ type: 'Channel' as const, id: userId }];
+const videoCommentsTag = (userId: string, videoId: string) => ({
+  type: 'VideoComments' as const,
+  id: `${userId}:${videoId}`,
+});
 
 export const channelApi = createApi({
   reducerPath: 'channelApi',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Channel'],
+  tagTypes: ['Channel', 'VideoComments'],
   endpoints: (builder) => ({
     getChannel: builder.query<ApiResponse<ChannelState>, string>({
       query: () => 'channel',
@@ -72,6 +129,43 @@ export const channelApi = createApi({
     >({
       query: ({ userId: _userId, videoId }) => `channel/videos/${encodeURIComponent(videoId)}`,
       providesTags: (_result, _error, { userId }) => userChannelTag(userId),
+    }),
+    getVideoCommentStatus: builder.query<
+      ApiResponse<VideoCommentStatusData>,
+      { userId: string; videoId: string }
+    >({
+      query: ({ userId: _userId, videoId }) =>
+        `channel/videos/${encodeURIComponent(videoId)}/comments/status`,
+      providesTags: (_result, _error, { userId, videoId }) => [
+        videoCommentsTag(userId, videoId),
+      ],
+    }),
+    getVideoComments: builder.query<ApiResponse<VideoCommentsData>, VideoCommentsArgs>({
+      query: ({ userId: _userId, videoId, page, limit, search, sortBy, order }) => {
+        const searchParams = new URLSearchParams({
+          page: String(page),
+          limit: String(limit),
+          sortBy,
+          order,
+        });
+        if (search) searchParams.set('search', search);
+        return `channel/videos/${encodeURIComponent(videoId)}/comments?${searchParams.toString()}`;
+      },
+      providesTags: (_result, _error, { userId, videoId }) => [
+        videoCommentsTag(userId, videoId),
+      ],
+    }),
+    importVideoComments: builder.mutation<
+      ApiResponse<VideoCommentStatusData>,
+      { userId: string; videoId: string }
+    >({
+      query: ({ userId: _userId, videoId }) => ({
+        url: `channel/videos/${encodeURIComponent(videoId)}/comments/import`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, _error, { userId, videoId }) => [
+        videoCommentsTag(userId, videoId),
+      ],
     }),
     connectChannel: builder.mutation<
       ApiResponse<ChannelState>,
@@ -101,8 +195,11 @@ export const channelApi = createApi({
 export const {
   useConnectChannelMutation,
   useDisconnectChannelMutation,
+  useGetVideoCommentStatusQuery,
+  useGetVideoCommentsQuery,
   useGetChannelQuery,
   useGetChannelVideoQuery,
   useGetChannelVideosQuery,
+  useImportVideoCommentsMutation,
   useRefreshChannelMutation,
 } = channelApi;

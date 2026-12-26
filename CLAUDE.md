@@ -12,7 +12,7 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-**Day 1, Phase A email authentication, Day 3 dashboard UI, and Day 4 public YouTube channel integration are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel/video data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
+**Day 1, Phase A email authentication, Day 3 dashboard UI, Day 4 public YouTube channel integration, and Day 5 comments ingestion/video player are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel, video, and on-demand comment data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
 
 YouTube OAuth is not part of the public-data integration. Google sign-in is postponed until after Day 15.
 
@@ -26,8 +26,9 @@ YouTube OAuth is not part of the public-data integration. Google sign-in is post
 - Auth persistence uses SHA-256 token hashes and single-use email tokens; passwords are bcryptjs-hashed only when set or changed. Access tokens stay in client memory; refresh tokens use a secure HttpOnly cookie.
 - Backend security middleware: Helmet, allowlisted credentialed CORS, body-size limit, independent per-route auth rate limits, cookie parsing, and token-free Morgan request logs.
 - Frontend auth: Redux Toolkit/RTK Query, single-flight refresh-on-load under React StrictMode, mutex-protected refresh retry, transient-refresh retry UI, guest/protected routes, and responsive branded forms.
-- Day 3 dashboard UI: protected responsive overview, video list with search/sort, video details, account/channel settings and profile analytics, avatar account menu, disabled upcoming navigation, and a development-only sample preview. The Profile page validates YouTube channel link formats locally; preview analytics use sample data only. Day 3 did not include YouTube API or OAuth integration.
+- Day 3 dashboard UI: protected responsive overview, video list with search/sort, video details, account/channel settings and profile analytics, avatar account menu, disabled upcoming navigation, and a development-only sample preview. The Profile page validates YouTube channel link formats locally; preview analytics use sample data only. No YouTube API or OAuth integration is included.
 - Day 4 public YouTube data: protected, user-scoped channel and video routes; strict channel-link parsing; server-only optional API key; latest 50 uploaded videos; normalized public counts/durations; per-user refresh limits and atomic cooldown; transactional upserts preserve prior data on fetch failure; data older than 30 days is hidden pending refresh. Client screens use RTK Query through `useChannelData`, show public-data freshness, and support connect, refresh, disconnect, pagination, search, and sorting. OAuth is not included.
+- Day 5 comments and player: protected user-scoped import/status/list routes for stored comments, latest 500 threads per video, atomic per-video import locks and cooldowns, unique upserts and transactional replacement. Failed imports preserve previous comments; disconnect and video removal cascade-delete comment data; comments older than 30 days are hidden. The detail page uses a responsive `youtube-nocookie.com` player, accessible Comments/Transcript/Topics tabs, debounced stored-comment search, sorting, and pagination.
 - Database-free server tests cover token helpers, password hashing, request validation, and auth rate-limit separation.
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
@@ -62,10 +63,10 @@ Day 4 verification:
 - Client: `npm run typecheck` and `npm run build`; production output excludes sample fixtures and preview labels.
 - `git diff --check` passed.
 
-Verified on 2026-12-27:
+Day 5 verification:
 
-- Videos page search is debounced by 400 ms, preserves focus and previous results while fetching, and combines search/sort with page-one resets.
-- Server: `npm test` passed (14 tests). Client: `npm run typecheck` and `npm run build`.
+- Server: `npm test` passed (18 tests), `npm run typecheck`, and `npm run build`.
+- Client: `npm run typecheck` and `npm run build`.
 - `git diff --check` passed.
 
 ### Pending
@@ -117,12 +118,12 @@ Verified on 2026-12-27:
         ├── server.ts
         ├── config/{env,db}.ts
         ├── routes/{index.routes,auth.routes,channel.routes}.ts
-        ├── controller/{health,auth,channel}.controller.ts
-        ├── dao/{user,channel}.dao.ts
-        ├── models/{User,Channel,Video}.ts
+        ├── controller/{health,auth,channel,comments}.controller.ts
+        ├── dao/{user,channel,comment}.dao.ts
+        ├── models/{User,Channel,Video,Comment,CommentImport}.ts
         ├── middleware/{auth*,channelAccess,channelValidators,error,notFound,validateRequest}.ts
         ├── services/{email,youtube}.service.ts
-        ├── types/{auth.types,channel.types,express}.*
+        ├── types/{auth.types,channel.types,comment.types,express}.*
         └── utils/{AppError,apiResponse,asyncHandler,authTokens,password,refreshTokenState}.ts
 ```
 
@@ -141,10 +142,10 @@ Both `package-lock.json` files and the remaining project configuration files are
 - Vite proxies `/api` to `API_TARGET`, defaulting to `http://localhost:5000`. Compose sets it to `http://server:5000` and runs Vite with `--host 0.0.0.0`.
 - Compose bind-mounts client and server source for development reloads. The server requires `server/.env` via `env_file`; do not commit it.
 - Dashboard screens read channel and video data through RTK Query and `useChannelData`. The default state is disconnected. Sample fixtures are dynamically loaded only in development, clearly labelled, and excluded from production builds; preview starts from the disconnected state and can be exited from its banner.
-- Videos-page search is debounced by 400 ms and keeps prior results visible while a request is pending. Video-list searches filter the user's stored video records; they do not call YouTube.
 - Profile connects through the protected channel API. Its sample preview totals, chart, and sortable video table remain separate from real data. Public-data growth or period comparisons are not shown.
 - YouTube API access uses only the optional server-side `YOUTUBE_API_KEY`, sent in the `X-goog-api-key` header. The API key is never sent to the client or included in URLs/logs/errors. Without the key, channel routes return HTTP 503 while the application can still start.
 - Channel and video persistence is scoped to the authenticated user. Refresh fetches complete before transactional replacement, so failed fetches preserve stored data. Refresh locks and per-user rate limits prevent concurrent/excess requests; data older than 30 days is not served.
+- Comment import uses `commentThreads.list` only, with the API key in `X-goog-api-key`, up to five 100-thread pages, and no YouTube calls during comment search/listing. Comment records and import status are user/video scoped; atomic locks and cooldowns prevent overlapping or excessive imports. Successful imports replace stored threads transactionally, while failures retain the previous fetched comments.
 - The root `.gitignore` already contained rules for `node_modules`, `dist`, and `.env` and was left unchanged.
 
 ## Environment
@@ -180,8 +181,11 @@ The protected router at `/api/v1/channel` exposes:
 - `POST /api/v1/channel/refresh` and `DELETE /api/v1/channel` to refresh or disconnect (deleting the user's stored channel/videos).
 - `GET /api/v1/channel/videos` with `page`, `limit`, `search`, `sortBy` (`publishedAt`, `views`, `likes`, `comments`, `title`), and `order` (`asc`, `desc`) query parameters.
 - `GET /api/v1/channel/videos/:videoId` for a video belonging to that user's connected channel.
+- `POST /api/v1/channel/videos/:videoId/comments/import` to import or re-import up to 500 public comment threads.
+- `GET /api/v1/channel/videos/:videoId/comments/status` for import state, count, last fetched time, cooldown, and safe error message.
+- `GET /api/v1/channel/videos/:videoId/comments` with `page`, `limit`, `search`, `sortBy` (`time`, `likes`), and `order` (`asc`, `desc`) to list stored comments.
 
-Responses use the common API envelope. Channel/video responses include `fetchedAt`; stale data older than 30 days is not returned. YouTube supplies only public channel data and the latest 50 uploaded videos; hidden subscriber, like, and comment counts are represented as `null`. No `search.list`, OAuth flow, or client-side API-key use is implemented. Refresh requests are subject to per-user rate limits and an atomic 60-second cooldown.
+Responses use the common API envelope. Channel/video/comment responses include `fetchedAt`; stale data older than 30 days is not returned. YouTube supplies only public channel data, the latest 50 uploaded videos, and on-demand comment threads; hidden subscriber, like, and comment counts are represented as `null`. Comment listing and search use stored data only. No `search.list`, OAuth flow, or client-side API-key use is implemented. Channel refresh and comment import are subject to per-user rate limits and atomic 60-second cooldowns.
 
 ## Useful commandsa
 

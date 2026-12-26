@@ -49,3 +49,32 @@ export const videoIdValidators: ValidationChain[] = [
     .matches(/^[A-Za-z0-9_-]{11}$/)
     .withMessage('Video ID is invalid.'),
 ];
+
+export const commentListValidators: ValidationChain[] = [
+  query('page')
+    .optional()
+    .isInt({ min: 1, max: 1000 })
+    .withMessage('Page must be an integer between 1 and 1000.')
+    .toInt(),
+  query('limit')
+    .optional()
+    .isInt({ min: 1, max: 50 })
+    .withMessage('Limit must be an integer between 1 and 50.')
+    .toInt(),
+  query('search')
+    .optional()
+    .isString()
+    .withMessage('Search must be a string.')
+    .bail()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Search must be 100 characters or fewer.'),
+  query('sortBy')
+    .optional()
+    .isIn(['time', 'likes'])
+    .withMessage('Sort by must be time or likes.'),
+  query('order')
+    .optional()
+    .isIn(['asc', 'desc'])
+    .withMessage('Order must be asc or desc.'),
+];

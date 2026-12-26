@@ -26,3 +26,14 @@ const createUserRateLimiter = (limit: number) =>
 export const channelRequestLimiter = createUserRateLimiter(120);
 export const channelMutationLimiter = createUserRateLimiter(20);
 export const channelRefreshLimiter = createUserRateLimiter(6);
+
+export const commentImportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 6,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `${req.authUser?.id ?? 'unauthenticated'}:${req.params.videoId ?? 'unknown'}`,
+  handler: (_req, _res, next) => {
+    next(new AppError(429, 'Too many comment imports for this video. Please try again later.'));
+  },
+});

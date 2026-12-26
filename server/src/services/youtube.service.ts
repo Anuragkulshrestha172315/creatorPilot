@@ -6,10 +6,13 @@ import type {
   Thumbnails,
   VideoResource,
 } from '../types/channel.types.js';
+import type { CommentResource } from '../types/comment.types.js';
 
 const YOUTUBE_API_ROOT = 'https://www.googleapis.com/youtube/v3/';
 const MAX_LATEST_VIDEOS = 50;
 const MAX_PLAYLIST_PAGES = 5;
+const MAX_COMMENT_THREADS = 500;
+const MAX_COMMENT_PAGES = 5;
 
 export type ParsedChannelLink =
   | { kind: 'handle'; value: string }
@@ -17,6 +20,7 @@ export type ParsedChannelLink =
 
 export interface YouTubeService {
   fetchChannelData(reference: ParsedChannelLink): Promise<FetchedChannelData>;
+  fetchVideoComments(videoId: string, ownerChannelId: string): Promise<CommentResource[]>;
 }
 
 interface YouTubeServiceOptions {
@@ -132,6 +136,14 @@ export const parseIsoDurationSeconds = (duration: string): number | null => {
 };
 
 const getReasonSafeMessage = (status: number, reason: string | null): AppError => {
+  if (reason === 'videoNotFound') {
+    return new AppError(404, 'The YouTube video could not be found.');
+  }
+
+  if (reason === 'commentsDisabled') {
+    return new AppError(409, 'Comments are disabled for this video.');
+  }
+
   if (
     status === 404 ||
     reason === 'channelNotFound' ||
@@ -158,6 +170,64 @@ const getReasonSafeMessage = (status: number, reason: string | null): AppError =
   }
 
   return new AppError(502, 'YouTube data is temporarily unavailable.');
+};
+
+const htmlToPlainText = (value: string): string =>
+  value
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p\s*>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#x([0-9a-f]+);?/gi, (_match, code: string) => {
+      const point = Number.parseInt(code, 16);
+      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : '';
+    })
+    .replace(/&#(\d+);?/g, (_match, code: string) => {
+      const point = Number.parseInt(code, 10);
+      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : '';
+    })
+    .trim();
+
+const mapCommentThread = (
+  item: JsonRecord,
+  videoId: string,
+  ownerChannelId: string,
+): CommentResource | null => {
+  const threadSnippet = isRecord(item.snippet) ? item.snippet : {};
+  const topLevelComment = isRecord(threadSnippet.topLevelComment)
+    ? threadSnippet.topLevelComment
+    : {};
+  const commentSnippet = isRecord(topLevelComment.snippet) ? topLevelComment.snippet : {};
+  const commentId = getString(topLevelComment.id) ?? getString(item.id);
+  const publishedAt = getString(commentSnippet.publishedAt);
+  if (!commentId || !publishedAt) return null;
+
+  const replies = isRecord(item.replies) && Array.isArray(item.replies.comments)
+    ? item.replies.comments.filter(isRecord)
+    : [];
+  const hasOwnerReply = replies.some((reply) => {
+    const snippet = isRecord(reply.snippet) ? reply.snippet : {};
+    const authorChannelId = isRecord(snippet.authorChannelId) ? snippet.authorChannelId : {};
+    return authorChannelId.value === ownerChannelId;
+  });
+  const textOriginal = getString(commentSnippet.textOriginal);
+  const textDisplay = getString(commentSnippet.textDisplay);
+
+  return {
+    id: commentId,
+    videoId,
+    text: textOriginal ?? htmlToPlainText(textDisplay ?? ''),
+    authorDisplayName: getString(commentSnippet.authorDisplayName) ?? 'Unknown author',
+    publishedAt,
+    likeCount: toCount(commentSnippet.likeCount) ?? 0,
+    replyCount: toCount(threadSnippet.totalReplyCount) ?? 0,
+    hasOwnerReply,
+  };
 };
 
 const requireString = (value: unknown): string => {
@@ -368,6 +438,39 @@ export const createYouTubeService = ({
           return video ? [video] : [];
         }),
       };
+    },
+    async fetchVideoComments(videoId, ownerChannelId) {
+      const comments: CommentResource[] = [];
+      const seenCommentIds = new Set<string>();
+      const seenPageTokens = new Set<string>();
+      let pageToken: string | null = null;
+      let pageCount = 0;
+
+      while (comments.length < MAX_COMMENT_THREADS && pageCount < MAX_COMMENT_PAGES) {
+        const page = await request('commentThreads', {
+          part: 'snippet,replies',
+          videoId,
+          maxResults: '100',
+          order: 'time',
+          ...(pageToken ? { pageToken } : {}),
+        });
+        pageCount += 1;
+
+        for (const item of getItems(page)) {
+          const comment = mapCommentThread(item, videoId, ownerChannelId);
+          if (!comment || seenCommentIds.has(comment.id)) continue;
+          seenCommentIds.add(comment.id);
+          comments.push(comment);
+          if (comments.length === MAX_COMMENT_THREADS) break;
+        }
+
+        const nextToken = isRecord(page) ? getString(page.nextPageToken) : null;
+        if (!nextToken || seenPageTokens.has(nextToken)) break;
+        seenPageTokens.add(nextToken);
+        pageToken = nextToken;
+      }
+
+      return comments;
     },
   };
 };

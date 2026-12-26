@@ -1,6 +1,8 @@
 import mongoose, { Types } from 'mongoose';
 import { ChannelModel } from '../models/Channel.js';
 import { VideoModel } from '../models/Video.js';
+import { CommentModel } from '../models/Comment.js';
+import { CommentImportModel } from '../models/CommentImport.js';
 import { AppError } from '../utils/AppError.js';
 import type {
   ChannelDocument,
@@ -252,11 +254,17 @@ export const saveFetchedChannelData = async (
         );
       }
 
+      const currentVideoIds = fetched.videos.map((video) => video.id);
       await VideoModel.deleteMany(
-        {
-          userId: user,
-          videoId: { $nin: fetched.videos.map((video) => video.id) },
-        },
+        { userId: user, videoId: { $nin: currentVideoIds } },
+        { session },
+      ).exec();
+      await CommentModel.deleteMany(
+        { userId: user, videoId: { $nin: currentVideoIds } },
+        { session },
+      ).exec();
+      await CommentImportModel.deleteMany(
+        { userId: user, videoId: { $nin: currentVideoIds } },
         { session },
       ).exec();
     });
@@ -319,6 +327,8 @@ export const deleteChannelForUser = async (userId: string): Promise<void> => {
     await session.withTransaction(async () => {
       await ChannelModel.deleteOne({ userId }, { session }).exec();
       await VideoModel.deleteMany({ userId }, { session }).exec();
+      await CommentModel.deleteMany({ userId }, { session }).exec();
+      await CommentImportModel.deleteMany({ userId }, { session }).exec();
     });
   } finally {
     await session.endSession();

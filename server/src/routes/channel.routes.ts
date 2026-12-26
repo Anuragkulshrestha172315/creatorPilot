@@ -1,15 +1,19 @@
 import { Router } from 'express';
 import * as channelDao from '../dao/channel.dao.js';
+import * as commentDao from '../dao/comment.dao.js';
 import { createChannelController } from '../controller/channel.controller.js';
+import { createCommentsController } from '../controller/comments.controller.js';
 import { authenticate } from '../middleware/authenticate.js';
 import {
   channelMutationLimiter,
   channelRefreshLimiter,
   channelRequestLimiter,
+  commentImportLimiter,
   requireYouTubeApiKey,
 } from '../middleware/channelAccess.js';
 import {
   channelLinkValidators,
+  commentListValidators,
   videoIdValidators,
   videoListValidators,
 } from '../middleware/channelValidators.js';
@@ -19,6 +23,10 @@ import { createYouTubeService } from '../services/youtube.service.js';
 
 const controller = createChannelController({
   dao: channelDao,
+  youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),
+});
+const commentsController = createCommentsController({
+  dao: { ...channelDao, ...commentDao },
   youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),
 });
 
@@ -46,4 +54,24 @@ channelRouter.get(
   videoIdValidators,
   validateRequest,
   controller.getVideo,
+);
+channelRouter.post(
+  '/videos/:videoId/comments/import',
+  videoIdValidators,
+  validateRequest,
+  commentImportLimiter,
+  commentsController.importComments,
+);
+channelRouter.get(
+  '/videos/:videoId/comments/status',
+  videoIdValidators,
+  validateRequest,
+  commentsController.getStatus,
+);
+channelRouter.get(
+  '/videos/:videoId/comments',
+  videoIdValidators,
+  commentListValidators,
+  validateRequest,
+  commentsController.listComments,
 );
