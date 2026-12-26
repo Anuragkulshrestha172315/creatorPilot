@@ -40,11 +40,14 @@ Verified on 2026-12-25:
 - Server: `npm run typecheck`, `npm test` (7 database-free tests), and `npm run build` passed; dependency install audit reported zero vulnerabilities.
 - Client: `npm run typecheck` and `npm run build` passed.
 
-**Pending runtime verification:** Docker Compose startup has not been explicitly tested with `docker compose up --build`. Never put environment values in this document or chat.
+Docker verification:
 
-### Pending
-
-- Optional Docker Compose startup verification.
+- Docker Engine running.
+- Docker CLI and Compose installed.
+- `docker compose config` passed.
+- Pending: Docker build and startup.
+- Pending: `docker compose ps` verification.
+- Pending: Runtime health check.
 
 ## Tech stack
 
