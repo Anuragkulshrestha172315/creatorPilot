@@ -1,67 +1,55 @@
-import { useState } from 'react';
-import AuthFeedback from '../components/auth/AuthFeedback';
-import AuthShell from '../components/auth/AuthShell';
-import { primaryButtonClasses } from '../components/auth/formStyles';
-import { clearCredentials } from '../features/auth/authSlice';
-import { useLogoutMutation, useMeQuery } from '../services/authApi';
-import { useAppDispatch } from '../store/hooks';
-import { getApiErrorDetails } from '../utils/apiErrors';
+import { Link } from 'react-router-dom';
+import { DataState, PageHeading, StatCard, VideoLink, formatCount } from '../components/dashboard/DashboardUI';
+import { ChannelConnectionEmptyState } from '../components/dashboard/DashboardUI';
+import { useChannelData } from '../hooks/useChannelData';
 
 export default function DashboardPage() {
-  const dispatch = useAppDispatch();
-  const { data, isLoading, error: profileError } = useMeQuery();
-  const [logout, logoutResult] = useLogoutMutation();
-  const [message, setMessage] = useState('');
-  const user = data?.data.user;
-
-  const signOut = async () => {
-    setMessage('');
-
-    try {
-      await logout().unwrap();
-      dispatch(clearCredentials());
-    } catch (error: unknown) {
-      setMessage(getApiErrorDetails(error, 'We could not log you out.').message);
-    }
-  };
+  const { status, error, channel, videos } = useChannelData();
 
   return (
-    <AuthShell
-      eyebrow="Your creative space"
-      title={isLoading ? 'A moment, please.' : `Welcome, ${user?.name ?? 'creator'}.`}
-      description="Your account is ready. CreatorPilot is being built to make the work behind each video feel more considered."
-    >
-      <div className="space-y-5">
-        {message && <AuthFeedback kind="error" message={message} />}
-        {profileError && (
-          <AuthFeedback
-            kind="error"
-            message={getApiErrorDetails(profileError, 'Your profile could not be loaded.').message}
-          />
-        )}
-        {user && (
-          <div className="border-y border-line py-5">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">
-              Account
-            </p>
-            <p className="mt-2 text-sm font-semibold text-ink">{user.email}</p>
-            <p className="mt-2 text-xs text-forest">
-              {user.emailVerified ? 'Email verified' : 'Email not verified'}
-            </p>
+    <>
+      <PageHeading title="Overview" description="Your channel at a glance." />
+      {status !== 'ready' ? (
+        <DataState status={status} error={error} />
+      ) : !channel ? (
+        <ChannelConnectionEmptyState />
+      ) : (
+        <>
+          <div className="dashboard-stats-grid" aria-label="Channel summary">
+            <StatCard
+              label="Subscribers"
+              value={
+                channel.statistics.hiddenSubscriberCount
+                  ? 'Hidden'
+                  : formatCount(channel.statistics.subscriberCount)
+              }
+            />
+            <StatCard label="Total views" value={formatCount(channel.statistics.viewCount)} />
+            <StatCard label="Videos" value={formatCount(channel.statistics.videoCount)} />
           </div>
-        )}
-        <p className="font-display text-lg italic text-forest">
-          Good ideas take the time they take.
-        </p>
-        <button
-          className={primaryButtonClasses}
-          type="button"
-          disabled={logoutResult.isLoading}
-          onClick={signOut}
-        >
-          {logoutResult.isLoading ? 'Logging out…' : 'Log out'}
-        </button>
-      </div>
-    </AuthShell>
+          <section className="dashboard-section" aria-labelledby="recent-videos-title">
+            <div className="dashboard-section-heading">
+              <h2 id="recent-videos-title">Recent videos</h2>
+              <Link to="/dashboard/videos">View all videos</Link>
+            </div>
+            {videos.length > 0 ? (
+              <div className="dashboard-video-list">
+                {videos
+                  .slice()
+                  .sort(
+                    (a, b) =>
+                      new Date(b.snippet.publishedAt).getTime() -
+                      new Date(a.snippet.publishedAt).getTime(),
+                  )
+                  .slice(0, 3)
+                  .map((video) => <VideoLink key={video.id} video={video} />)}
+              </div>
+            ) : (
+              <p className="dashboard-section-empty">No videos are available yet.</p>
+            )}
+          </section>
+        </>
+      )}
+    </>
   );
 }

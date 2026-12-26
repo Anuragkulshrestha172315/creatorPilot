@@ -12,9 +12,9 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-**Day 1 and Phase A email authentication are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query.
+**Day 1, Phase A email authentication, and Day 3 dashboard UI are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard defaults to a disconnected channel state and provides a development-only sample-data preview.
 
-Google sign-in is pending Phase B and must not be started without explicit approval.
+Day 4 YouTube OAuth and channel/video data integration are pending. Google sign-in is postponed until after Day 15.
 
 ### Completed
 
@@ -25,7 +25,8 @@ Google sign-in is pending Phase B and must not be started without explicit appro
 - Phase A email/password authentication: email verification, login, refresh rotation, logout, profile, forgot-password, and reset-password routes; no registration session is issued before verification.
 - Auth persistence uses SHA-256 token hashes and single-use email tokens; passwords are bcryptjs-hashed only when set or changed. Access tokens stay in client memory; refresh tokens use a secure HttpOnly cookie.
 - Backend security middleware: Helmet, allowlisted credentialed CORS, body-size limit, independent per-route auth rate limits, cookie parsing, and token-free Morgan request logs.
-- Frontend auth: Redux Toolkit/RTK Query, single-flight refresh-on-load under React StrictMode, mutex-protected refresh retry, transient-refresh retry UI, guest/protected routes, responsive branded forms, and dashboard.
+- Frontend auth: Redux Toolkit/RTK Query, single-flight refresh-on-load under React StrictMode, mutex-protected refresh retry, transient-refresh retry UI, guest/protected routes, and responsive branded forms.
+- Day 3 dashboard UI: protected responsive overview, video list with search/sort, video details, account/channel settings, avatar account menu, disabled upcoming navigation, and a development-only sample preview. No YouTube API or OAuth integration is included.
 - Database-free server tests cover token helpers, password hashing, request validation, and auth rate-limit separation.
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
@@ -46,6 +47,17 @@ Docker verification:
 - Docker build and startup verified.
 - All 3 containers verified running with `docker compose ps`.
 - API health check verified.
+
+Verified on 2026-12-26:
+
+- Client: `npm run typecheck` and `npm run build` passed; production output excludes sample data and preview labels.
+- Server: `npm test` passed (7 tests).
+- `git diff --check` passed.
+
+### Pending
+
+- Day 4: YouTube OAuth and channel/video data integration.
+- Google sign-in is postponed until after Day 15.
 
 ## Tech stack
 
@@ -74,11 +86,13 @@ Docker verification:
 │       ├── main.tsx
 │       ├── index.css
 │       ├── pages/Home.tsx
-│       ├── pages/{auth pages,DashboardPage}.tsx
-│       ├── components/{Brand,auth/*}.tsx
+│       ├── pages/{auth pages,DashboardPage,VideosPage,VideoDetailPage,SettingsPage}.tsx
+│       ├── components/{Brand,auth/*,dashboard/*}.tsx
+│       ├── hooks/useChannelData.tsx
 │       ├── features/auth/authSlice.ts
 │       ├── services/{apiClient,authApi}.ts
-│       └── store/{store,hooks}.ts
+│       ├── store/{store,hooks}.ts
+│       └── types/{auth,youtube}.ts
 └── server/
     ├── Dockerfile
     ├── .env.example
@@ -112,6 +126,7 @@ Both `package-lock.json` files and the remaining project configuration files are
 - Redux stores access tokens in memory only. RTK Query runs one shared refresh on app load, including React StrictMode remounts, and uses `async-mutex` to serialize one refresh-and-retry after an eligible 401. A refresh 429/network/5xx error preserves auth state and offers an explicit retry instead of redirecting to login.
 - Vite proxies `/api` to `API_TARGET`, defaulting to `http://localhost:5000`. Compose sets it to `http://server:5000` and runs Vite with `--host 0.0.0.0`.
 - Compose bind-mounts client and server source for development reloads. The server requires `server/.env` via `env_file`; do not commit it.
+- Dashboard screens read channel and video data through `useChannelData`. The default state is disconnected; its sample fixtures and preview controls are development-only and are excluded from production builds. Preview starts from the disconnected state and can be exited from its banner.
 - The root `.gitignore` already contained rules for `node_modules`, `dist`, and `.env` and was left unchanged.
 
 ## Environment
@@ -138,7 +153,7 @@ Errors use `{ "success": false, "message": "...", "errors": [] }`. A disconnecte
 
 The router at `/api/v1/auth` exposes register, verify-email, resend-verification, login, refresh, logout, me, forgot-password, and reset-password. Validation failures use `{ "success": false, "message": "...", "errors": [{ "field": "...", "message": "..." }] }`. Login returns the same `Invalid credentials` 401 for a missing account or wrong password; correct credentials for an unverified account return 403. Resend and forgot-password responses do not disclose whether an account exists.
 
-## Useful commands
+## Useful commandsa
 
 Run each app's commands from its directory:
 
