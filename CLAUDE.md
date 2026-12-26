@@ -26,7 +26,7 @@ Day 4 YouTube OAuth and channel/video data integration are pending. Google sign-
 - Auth persistence uses SHA-256 token hashes and single-use email tokens; passwords are bcryptjs-hashed only when set or changed. Access tokens stay in client memory; refresh tokens use a secure HttpOnly cookie.
 - Backend security middleware: Helmet, allowlisted credentialed CORS, body-size limit, independent per-route auth rate limits, cookie parsing, and token-free Morgan request logs.
 - Frontend auth: Redux Toolkit/RTK Query, single-flight refresh-on-load under React StrictMode, mutex-protected refresh retry, transient-refresh retry UI, guest/protected routes, and responsive branded forms.
-- Day 3 dashboard UI: protected responsive overview, video list with search/sort, video details, account/channel settings, avatar account menu, disabled upcoming navigation, and a development-only sample preview. No YouTube API or OAuth integration is included.
+- Day 3 dashboard UI: protected responsive overview, video list with search/sort, video details, account/channel settings and profile analytics, avatar account menu, disabled upcoming navigation, and a development-only sample preview. The Profile page validates YouTube channel link formats locally; preview analytics use sample data only. No YouTube API or OAuth integration is included.
 - Database-free server tests cover token helpers, password hashing, request validation, and auth rate-limit separation.
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
@@ -51,6 +51,7 @@ Docker verification:
 Verified on 2026-12-26:
 
 - Client: `npm run typecheck` and `npm run build` passed; production output excludes sample data and preview labels.
+- Client Profile page: `npm run typecheck` and `npm run build` passed.
 - Server: `npm test` passed (7 tests).
 - `git diff --check` passed.
 
@@ -86,7 +87,7 @@ Verified on 2026-12-26:
 │       ├── main.tsx
 │       ├── index.css
 │       ├── pages/Home.tsx
-│       ├── pages/{auth pages,DashboardPage,VideosPage,VideoDetailPage,SettingsPage}.tsx
+│       ├── pages/{auth pages,DashboardPage,VideosPage,VideoDetailPage,SettingsPage,ProfilePage}.tsx
 │       ├── components/{Brand,auth/*,dashboard/*}.tsx
 │       ├── hooks/useChannelData.tsx
 │       ├── features/auth/authSlice.ts
@@ -127,6 +128,7 @@ Both `package-lock.json` files and the remaining project configuration files are
 - Vite proxies `/api` to `API_TARGET`, defaulting to `http://localhost:5000`. Compose sets it to `http://server:5000` and runs Vite with `--host 0.0.0.0`.
 - Compose bind-mounts client and server source for development reloads. The server requires `server/.env` via `env_file`; do not commit it.
 - Dashboard screens read channel and video data through `useChannelData`. The default state is disconnected; its sample fixtures and preview controls are development-only and are excluded from production builds. Preview starts from the disconnected state and can be exited from its banner.
+- Profile channel-link validation is local only and displays a "Live data is coming next" message for valid formats. Sample profile totals, chart, and sortable video table are derived from `useChannelData`; public-data growth or period comparisons are not shown.
 - The root `.gitignore` already contained rules for `node_modules`, `dist`, and `.env` and was left unchanged.
 
 ## Environment

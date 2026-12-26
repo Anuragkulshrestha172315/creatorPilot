@@ -12,6 +12,7 @@ import './dashboard.css';
 const primaryNavigation = [
   { to: '/dashboard', label: 'Overview', icon: 'overview', end: true },
   { to: '/dashboard/videos', label: 'Videos', icon: 'videos', end: false },
+  { to: '/dashboard/profile', label: 'Profile', icon: 'profile', end: false },
 ];
 
 const upcomingNavigation = ['Insights', 'Ideas', 'Scripts', 'Chat'];
@@ -36,6 +37,14 @@ function NavigationIcon({ name }: { name: string }) {
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <path {...common} d="M8.2 2.8h3.6l.5 1.8c.5.2.9.4 1.3.8l1.8-.5 1.8 3.1-1.3 1.3v1.5l1.3 1.3-1.8 3.1-1.8-.5c-.4.4-.8.6-1.3.8l-.5 1.8H8.2l-.5-1.8c-.5-.2-.9-.4-1.3-.8l-1.8.5-1.8-3.1 1.3-1.3v-1.5L2.8 8l1.8-3.1 1.8.5c.4-.4.8-.6 1.3-.8z" />
         <circle {...common} cx="10" cy="10" r="2.2" />
+      </svg>
+    );
+  }
+  if (name === 'profile') {
+    return (
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle {...common} cx="10" cy="6.5" r="3" />
+        <path {...common} d="M4.2 17c.4-3 2.5-4.7 5.8-4.7s5.4 1.7 5.8 4.7" />
       </svg>
     );
   }
