@@ -188,6 +188,9 @@ export function VideoLink({ video }: { video: Video }) {
       <span className="video-row-copy">
         <strong>{video.snippet.title}</strong>
         <span>Published {formatDate(video.snippet.publishedAt)}</span>
+        {video.hasTranscript === false && (
+          <span className="video-transcript-needed">Transcript needed</span>
+        )}
       </span>
       <span className="video-row-metric">
         <strong>{formatCount(video.statistics.viewCount)}</strong>

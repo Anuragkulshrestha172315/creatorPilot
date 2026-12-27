@@ -26,7 +26,13 @@ app.use(
   }),
 );
 app.use(morgan(':method :status :response-time ms'));
-app.use(express.json({ limit: '16kb' }));
+const transcriptPath = /^\/api\/v1\/channel\/videos\/[^/]+\/transcript\/?$/u;
+app.use(
+  express.json({
+    limit: '16kb',
+    type: (req) => !transcriptPath.test(req.url?.split('?')[0] ?? ''),
+  }),
+);
 app.use(cookieParser());
 app.use('/api/v1', indexRouter);
 app.use(notFoundMiddleware);

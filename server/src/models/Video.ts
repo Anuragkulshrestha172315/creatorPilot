@@ -50,6 +50,15 @@ const videoContentDetailsSchema = new Schema<VideoContentDetails>(
   { _id: false },
 );
 
+const videoTranscriptSchema = new Schema(
+  {
+    text: { type: String, required: true },
+    source: { type: String, enum: ['manual', 'youtube'], required: true, default: 'manual' },
+    updatedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
 const videoSchema = new Schema<VideoRecord>(
   {
     userId: { type: Schema.Types.ObjectId, required: true, select: false, ref: 'User' },
@@ -58,6 +67,9 @@ const videoSchema = new Schema<VideoRecord>(
     snippet: { type: videoSnippetSchema, required: true },
     statistics: { type: videoStatisticsSchema, required: true },
     contentDetails: { type: videoContentDetailsSchema, required: true },
+    transcript: { type: videoTranscriptSchema, default: undefined },
+    hasTranscript: { type: Boolean, default: false },
+    isLatest: { type: Boolean, default: true, select: false },
   },
   { timestamps: true },
 );

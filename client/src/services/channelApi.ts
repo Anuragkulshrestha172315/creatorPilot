@@ -42,6 +42,17 @@ export interface VideoDetailData {
   fetchedAt: string;
 }
 
+export interface VideoTranscript {
+  text: string;
+  source: 'manual' | 'youtube';
+  updatedAt: string;
+}
+
+export interface VideoTranscriptData {
+  videoId: string;
+  transcript: VideoTranscript | null;
+}
+
 export interface VideoComment {
   id: string;
   videoId: string;
@@ -100,11 +111,15 @@ const videoCommentsTag = (userId: string, videoId: string) => ({
   type: 'VideoComments' as const,
   id: `${userId}:${videoId}`,
 });
+const videoTranscriptTag = (userId: string, videoId: string) => ({
+  type: 'VideoTranscript' as const,
+  id: `${userId}:${videoId}`,
+});
 
 export const channelApi = createApi({
   reducerPath: 'channelApi',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Channel', 'VideoComments'],
+  tagTypes: ['Channel', 'VideoComments', 'VideoTranscript'],
   endpoints: (builder) => ({
     getChannel: builder.query<ApiResponse<ChannelState>, string>({
       query: () => 'channel',
@@ -129,6 +144,43 @@ export const channelApi = createApi({
     >({
       query: ({ userId: _userId, videoId }) => `channel/videos/${encodeURIComponent(videoId)}`,
       providesTags: (_result, _error, { userId }) => userChannelTag(userId),
+    }),
+    getVideoTranscript: builder.query<
+      ApiResponse<VideoTranscriptData>,
+      { userId: string; videoId: string }
+    >({
+      query: ({ userId: _userId, videoId }) =>
+        `channel/videos/${encodeURIComponent(videoId)}/transcript`,
+      providesTags: (_result, _error, { userId, videoId }) => [
+        videoTranscriptTag(userId, videoId),
+      ],
+    }),
+    saveVideoTranscript: builder.mutation<
+      ApiResponse<VideoTranscriptData>,
+      { userId: string; videoId: string; text: string; format: 'text' | 'srt' }
+    >({
+      query: ({ userId: _userId, videoId, text, format }) => ({
+        url: `channel/videos/${encodeURIComponent(videoId)}/transcript`,
+        method: 'PUT',
+        body: { text, format },
+      }),
+      invalidatesTags: (_result, _error, { userId, videoId }) => [
+        videoTranscriptTag(userId, videoId),
+        ...userChannelTag(userId),
+      ],
+    }),
+    deleteVideoTranscript: builder.mutation<
+      ApiResponse<VideoTranscriptData>,
+      { userId: string; videoId: string }
+    >({
+      query: ({ userId: _userId, videoId }) => ({
+        url: `channel/videos/${encodeURIComponent(videoId)}/transcript`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_result, _error, { userId, videoId }) => [
+        videoTranscriptTag(userId, videoId),
+        ...userChannelTag(userId),
+      ],
     }),
     getVideoCommentStatus: builder.query<
       ApiResponse<VideoCommentStatusData>,
@@ -199,7 +251,10 @@ export const {
   useGetVideoCommentsQuery,
   useGetChannelQuery,
   useGetChannelVideoQuery,
+  useGetVideoTranscriptQuery,
   useGetChannelVideosQuery,
   useImportVideoCommentsMutation,
+  useSaveVideoTranscriptMutation,
+  useDeleteVideoTranscriptMutation,
   useRefreshChannelMutation,
 } = channelApi;

@@ -17,6 +17,7 @@ import {
 } from '../services/channelApi';
 import { useAppSelector } from '../store/hooks';
 import { getApiErrorDetails } from '../utils/apiErrors';
+import { VideoTranscriptPanel } from '../components/dashboard/VideoTranscriptPanel';
 
 const videoSections = [
   { id: 'comments', label: 'Comments' },
@@ -266,7 +267,12 @@ export default function VideoDetailPage() {
           key={section.id}
           hidden={activeSection !== section.id}
         >
-          {section.id !== 'comments' ? (
+          {section.id === 'transcript' ? (
+            <VideoTranscriptPanel
+              videoId={video.id}
+              isSampleData={isSampleData}
+            />
+          ) : section.id === 'topics' ? (
             <>
               <h2 className="dashboard-section-heading">{section.label}</h2>
               <div className="dashboard-section-empty">

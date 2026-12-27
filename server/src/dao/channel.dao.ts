@@ -76,6 +76,7 @@ const toVideoResource = (record: VideoRecord): VideoResource => ({
   snippet: record.snippet,
   statistics: record.statistics,
   contentDetails: record.contentDetails,
+  hasTranscript: record.hasTranscript ?? Boolean(record.transcript?.text),
 });
 
 const connectLockFilter = (userId: string, now: Date) => ({
@@ -233,6 +234,7 @@ export const saveFetchedChannelData = async (
       }
 
       const user = userObjectId(userId);
+      await VideoModel.updateMany({ userId: user }, { $set: { isLatest: false } }, { session }).exec();
       if (fetched.videos.length > 0) {
         await VideoModel.bulkWrite(
           fetched.videos.map((video) => ({
@@ -244,6 +246,7 @@ export const saveFetchedChannelData = async (
                   snippet: video.snippet,
                   statistics: video.statistics,
                   contentDetails: video.contentDetails,
+                  isLatest: true,
                 },
                 $setOnInsert: { userId: user, videoId: video.id },
               },
@@ -256,7 +259,7 @@ export const saveFetchedChannelData = async (
 
       const currentVideoIds = fetched.videos.map((video) => video.id);
       await VideoModel.deleteMany(
-        { userId: user, videoId: { $nin: currentVideoIds } },
+        { userId: user, videoId: { $nin: currentVideoIds }, hasTranscript: { $ne: true } },
         { session },
       ).exec();
       await CommentModel.deleteMany(
@@ -300,8 +303,10 @@ export const listVideosForUser = async (
     filter.$or = [{ 'snippet.title': pattern }, { 'snippet.description': pattern }];
   }
 
+  filter.isLatest = { $ne: false };
   const total = await VideoModel.countDocuments(filter).exec();
   const videos = await VideoModel.find(filter)
+    .select('-transcript')
     .sort({
       [sortFields[options.sortBy]]: options.order === 'asc' ? 1 : -1,
       videoId: 1,
@@ -317,8 +322,37 @@ export const findVideoForUser = async (
   userId: string,
   videoId: string,
 ): Promise<VideoResource | null> => {
-  const video = await VideoModel.findOne({ userId, videoId }).exec();
+  const video = await VideoModel.findOne({ userId, videoId }).select('-transcript').exec();
   return video ? toVideoResource(video) : null;
+};
+
+export const findTranscriptForVideo = async (
+  userId: string,
+  videoId: string,
+): Promise<VideoRecord['transcript'] | null> => {
+  const video = await VideoModel.findOne({ userId, videoId }).select('transcript').exec();
+  return video?.transcript ?? null;
+};
+
+export const saveTranscriptForVideo = async (
+  userId: string,
+  videoId: string,
+  text: string,
+  updatedAt: Date,
+): Promise<void> => {
+  const result = await VideoModel.updateOne(
+    { userId, videoId },
+    { $set: { transcript: { text, source: 'manual', updatedAt }, hasTranscript: true } },
+    { runValidators: true },
+  ).exec();
+  if (result.matchedCount !== 1) throw new AppError(404, 'Video was not found.');
+};
+
+export const deleteTranscriptForVideo = async (userId: string, videoId: string): Promise<void> => {
+  await VideoModel.updateOne(
+    { userId, videoId },
+    { $unset: { transcript: 1 }, $set: { hasTranscript: false } },
+  ).exec();
 };
 
 export const deleteChannelForUser = async (userId: string): Promise<void> => {

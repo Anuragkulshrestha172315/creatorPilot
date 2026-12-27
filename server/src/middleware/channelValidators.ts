@@ -1,5 +1,6 @@
 import { body, param, query, type ValidationChain } from 'express-validator';
 import { parseYouTubeChannelLink } from '../services/youtube.service.js';
+import { validateTranscriptText } from '../utils/transcript.js';
 
 export const channelLinkValidators: ValidationChain[] = [
   body('url')
@@ -48,6 +49,20 @@ export const videoIdValidators: ValidationChain[] = [
     .isString()
     .matches(/^[A-Za-z0-9_-]{11}$/)
     .withMessage('Video ID is invalid.'),
+];
+
+export const transcriptValidators: ValidationChain[] = [
+  body('format')
+    .isIn(['text', 'srt'])
+    .withMessage('Use plain text or an .srt file.'),
+  body('text')
+    .isString()
+    .withMessage('Enter transcript text.')
+    .bail()
+    .custom((value: string) => {
+      validateTranscriptText(value);
+      return true;
+    }),
 ];
 
 export const commentListValidators: ValidationChain[] = [

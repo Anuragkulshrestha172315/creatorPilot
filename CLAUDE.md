@@ -12,7 +12,7 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-**Day 1, Phase A email authentication, Day 3 dashboard UI, Day 4 public YouTube channel integration, and Day 5 comments ingestion/video player are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel, video, and on-demand comment data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
+**Day 1, Phase A email authentication, Day 3 dashboard UI, Day 4 public YouTube channel integration, Day 5 comments ingestion/video player, and Day 6 transcript input are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel, video, and on-demand comment data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
 
 YouTube OAuth is not part of the public-data integration. Google sign-in is postponed until after Day 15.
 
@@ -29,7 +29,8 @@ YouTube OAuth is not part of the public-data integration. Google sign-in is post
 - Day 3 dashboard UI: protected responsive overview, video list with search/sort, video details, account/channel settings and profile analytics, avatar account menu, disabled upcoming navigation, and a development-only sample preview. The Profile page validates YouTube channel link formats locally; preview analytics use sample data only. No YouTube API or OAuth integration is included.
 - Day 4 public YouTube data: protected, user-scoped channel and video routes; strict channel-link parsing; server-only optional API key; latest 50 uploaded videos; normalized public counts/durations; per-user refresh limits and atomic cooldown; transactional upserts preserve prior data on fetch failure; data older than 30 days is hidden pending refresh. Client screens use RTK Query through `useChannelData`, show public-data freshness, and support connect, refresh, disconnect, pagination, search, and sorting. OAuth is not included.
 - Day 5 comments and player: protected user-scoped import/status/list routes for stored comments, latest 500 threads per video, atomic per-video import locks and cooldowns, unique upserts and transactional replacement. Failed imports preserve previous comments; disconnect and video removal cascade-delete comment data; comments older than 30 days are hidden. The detail page uses a responsive `youtube-nocookie.com` player, accessible Comments/Transcript/Topics tabs, debounced stored-comment search, sorting, and pagination.
-- Database-free server tests cover token helpers, password hashing, request validation, and auth rate-limit separation.
+- Day 6 transcript input: one manual transcript per user/video is embedded on the user-scoped video record with a `source` field and update time. Protected read/save/delete routes validate text and format, normalize SRT cues and timestamp-only lines, and use a transcript-specific request limit and route-only larger JSON body limit. Transcript-bearing videos remain stored when they leave the latest 50 and are omitted from the latest-video listing; channel disconnect deletes them with the video records. The detail Transcript tab supports paste and UTF-8 `.txt`/`.srt` upload, replace/delete confirmations, character count, updated time, and explicit needed/loading/success/error states. The video list shows a matching “Transcript needed” badge.
+- Database-free server tests cover token helpers, password hashing, request validation, auth rate-limit separation, YouTube channel/comments behavior, and transcript validation, cleanup, replacement, deletion, disconnect cascade, and user scoping.
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
 - Mongoose was moved to the 9.x line after the 8.x MongoDB driver dependency reported critical audit findings. The current server production dependency audit reports zero vulnerabilities.
@@ -69,10 +70,18 @@ Day 5 verification:
 - Client: `npm run typecheck` and `npm run build`.
 - `git diff --check` passed.
 
+Day 6 verification (2026-12-28):
+
+- Server: `npm test` passed (24 tests), `npm run typecheck`, and `npm run build`.
+- Client: `npm run typecheck` and `npm run build`.
+- `git diff --check` passed.
+
 ### Pending
 
 - YouTube OAuth is not included in the public-data channel integration.
 - Google sign-in is postponed until after Day 15.
+- Manual UI tests pending: paste/save/view/replace/delete; `.txt` and `.srt` upload and cleanup; validation and loading/success/error states; mobile layout; transcript badge and preservation after a video leaves the latest 50; disconnect transcript cascade.
+- Day 6B: own-channel caption import via YouTube OAuth.
 
 ## Tech stack
 
@@ -107,24 +116,26 @@ Day 5 verification:
 │       ├── features/auth/authSlice.ts
 │       ├── services/{apiClient,authApi,channelApi}.ts
 │       ├── store/{store,hooks}.ts
-│       └── types/{auth,youtube}.ts
+│       ├── types/{auth,youtube}.ts
+│       └── utils/{apiErrors,transcript}.ts
 └── server/
     ├── Dockerfile
     ├── .env.example
     ├── package.json
     ├── tsconfig.json
+    ├── tests/{auth,channel,comments,transcripts}.test.mjs
     └── src/
         ├── app.ts
         ├── server.ts
         ├── config/{env,db}.ts
         ├── routes/{index.routes,auth.routes,channel.routes}.ts
-        ├── controller/{health,auth,channel,comments}.controller.ts
+        ├── controller/{health,auth,channel,comments,transcripts}.controller.ts
         ├── dao/{user,channel,comment}.dao.ts
         ├── models/{User,Channel,Video,Comment,CommentImport}.ts
         ├── middleware/{auth*,channelAccess,channelValidators,error,notFound,validateRequest}.ts
         ├── services/{email,youtube}.service.ts
         ├── types/{auth.types,channel.types,comment.types,express}.*
-        └── utils/{AppError,apiResponse,asyncHandler,authTokens,password,refreshTokenState}.ts
+        └── utils/{AppError,apiResponse,asyncHandler,authTokens,password,refreshTokenState,transcript}.ts
 ```
 
 Both `package-lock.json` files and the remaining project configuration files are present in their respective app directories.
@@ -146,6 +157,8 @@ Both `package-lock.json` files and the remaining project configuration files are
 - YouTube API access uses only the optional server-side `YOUTUBE_API_KEY`, sent in the `X-goog-api-key` header. The API key is never sent to the client or included in URLs/logs/errors. Without the key, channel routes return HTTP 503 while the application can still start.
 - Channel and video persistence is scoped to the authenticated user. Refresh fetches complete before transactional replacement, so failed fetches preserve stored data. Refresh locks and per-user rate limits prevent concurrent/excess requests; data older than 30 days is not served.
 - Comment import uses `commentThreads.list` only, with the API key in `X-goog-api-key`, up to five 100-thread pages, and no YouTube calls during comment search/listing. Comment records and import status are user/video scoped; atomic locks and cooldowns prevent overlapping or excessive imports. Successful imports replace stored threads transactionally, while failures retain the previous fetched comments.
+- Transcripts are embedded in user-scoped video records, with one transcript per video and `source: 'manual'` for current saves (`youtube` remains available for future imports). Refresh marks the current latest 50 and removes old videos only when they have no transcript; older transcript-bearing videos remain accessible by their video URL but do not appear in the latest list. Disconnect deletes their video records and transcripts together.
+- Transcript content is accepted only as plain text with `text` or `srt` format, capped at 200,000 characters, and checked for binary control content. Only the transcript PUT route gets the larger JSON body limit; the app-wide body limit remains 16 KB. Transcript endpoints use authentication, channel/video ownership checks, and a per-user/per-video rate limit.
 - The root `.gitignore` already contained rules for `node_modules`, `dist`, and `.env` and was left unchanged.
 
 ## Environment
@@ -184,8 +197,11 @@ The protected router at `/api/v1/channel` exposes:
 - `POST /api/v1/channel/videos/:videoId/comments/import` to import or re-import up to 500 public comment threads.
 - `GET /api/v1/channel/videos/:videoId/comments/status` for import state, count, last fetched time, cooldown, and safe error message.
 - `GET /api/v1/channel/videos/:videoId/comments` with `page`, `limit`, `search`, `sortBy` (`time`, `likes`), and `order` (`asc`, `desc`) to list stored comments.
+- `GET /api/v1/channel/videos/:videoId/transcript` to read a transcript or return `transcript: null`.
+- `PUT /api/v1/channel/videos/:videoId/transcript` with `{ "text": "...", "format": "text" | "srt" }` to save or replace a transcript. Text must be non-empty, plain text, and no more than 200,000 characters. SRT cue numbers and timestamps are removed, as are timestamp-only lines in pasted text.
+- `DELETE /api/v1/channel/videos/:videoId/transcript` to delete a saved transcript.
 
-Responses use the common API envelope. Channel/video/comment responses include `fetchedAt`; stale data older than 30 days is not returned. YouTube supplies only public channel data, the latest 50 uploaded videos, and on-demand comment threads; hidden subscriber, like, and comment counts are represented as `null`. Comment listing and search use stored data only. No `search.list`, OAuth flow, or client-side API-key use is implemented. Channel refresh and comment import are subject to per-user rate limits and atomic 60-second cooldowns.
+Responses use the common API envelope. Channel/video/comment responses include `fetchedAt`; stale data older than 30 days is not returned. Video list records include `hasTranscript`. YouTube supplies only public channel data, the latest 50 uploaded videos, and on-demand comment threads; hidden subscriber, like, and comment counts are represented as `null`. Comment listing and search use stored data only. Transcript responses render as plain text in the client. No `search.list`, OAuth flow, caption import, or client-side API-key use is implemented. Channel refresh and comment import are subject to per-user rate limits and atomic 60-second cooldowns.
 
 ## Useful commandsa
 

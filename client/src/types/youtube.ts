@@ -57,4 +57,5 @@ export interface Video {
     duration: string;
     durationSeconds: number | null;
   };
+  hasTranscript?: boolean;
 }

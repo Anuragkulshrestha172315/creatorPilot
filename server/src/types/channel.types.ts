@@ -66,6 +66,13 @@ export interface VideoResource {
   snippet: VideoSnippet;
   statistics: VideoStatistics;
   contentDetails: VideoContentDetails;
+  hasTranscript?: boolean;
+}
+
+export interface VideoTranscript {
+  text: string;
+  source: 'manual' | 'youtube';
+  updatedAt: Date;
 }
 
 export interface ChannelRecord {
@@ -91,6 +98,9 @@ export interface VideoRecord {
   snippet: VideoSnippet;
   statistics: VideoStatistics;
   contentDetails: VideoContentDetails;
+  transcript?: VideoTranscript;
+  hasTranscript?: boolean;
+  isLatest?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

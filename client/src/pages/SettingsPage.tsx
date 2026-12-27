@@ -39,7 +39,9 @@ export default function SettingsPage() {
   };
 
   const disconnect = async () => {
-    if (!window.confirm('Disconnect this YouTube channel and delete its saved data?')) return;
+    if (!window.confirm(
+      'Disconnect this YouTube channel and delete its saved data, including all saved transcripts?',
+    )) return;
     setActionError('');
     setActionMessage('');
     try {
