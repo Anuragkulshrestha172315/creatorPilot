@@ -1414,6 +1414,13 @@
   font-size: 14px;
 }
 
+.dashboard-settings-description {
+  margin: 0 0 12px;
+  color: #73746b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .dashboard-status {
   padding: 18px;
   border: 1px solid #d8d4c9;

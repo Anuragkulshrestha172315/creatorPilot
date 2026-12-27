@@ -2,6 +2,7 @@ services:
   server:
     build:
       context: ./server
+    # Optional Google OAuth settings are passed from server/.env.
     env_file:
       - ./server/.env
     environment:

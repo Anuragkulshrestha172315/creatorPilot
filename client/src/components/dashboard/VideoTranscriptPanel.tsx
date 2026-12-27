@@ -1,7 +1,10 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   useDeleteVideoTranscriptMutation,
+  useGetYouTubeOAuthStatusQuery,
   useGetVideoTranscriptQuery,
+  useImportVideoCaptionsMutation,
   useSaveVideoTranscriptMutation,
 } from '../../services/channelApi';
 import { useAppSelector } from '../../store/hooks';
@@ -21,8 +24,12 @@ export function VideoTranscriptPanel({
     { userId, videoId },
     { skip: isSampleData || !userId || !videoId },
   );
+  const youtubeStatusQuery = useGetYouTubeOAuthStatusQuery(userId, {
+    skip: isSampleData || !userId,
+  });
   const [saveTranscript, saveResult] = useSaveVideoTranscriptMutation();
   const [deleteTranscript, deleteResult] = useDeleteVideoTranscriptMutation();
+  const [importCaptions, importResult] = useImportVideoCaptionsMutation();
   const transcript = transcriptQuery.currentData?.data.transcript ?? null;
   const [draft, setDraft] = useState('');
   const [format, setFormat] = useState<'text' | 'srt'>('text');
@@ -118,6 +125,20 @@ export function VideoTranscriptPanel({
     }
   };
 
+  const handleImportCaptions = async () => {
+    if (transcript && !window.confirm('Replace the saved transcript with YouTube captions?')) return;
+    setError('');
+    setSuccess('');
+    try {
+      const result = await importCaptions({ userId, videoId }).unwrap();
+      setDraft(result.data.transcript.text);
+      setFormat('text');
+      setSuccess('YouTube captions imported.');
+    } catch (requestError: unknown) {
+      setError(getApiErrorDetails(requestError, 'YouTube captions could not be imported.').message);
+    }
+  };
+
   const setDraftText = (value: string) => {
     setDraft(value);
     setFormat('text');
@@ -163,6 +184,30 @@ export function VideoTranscriptPanel({
         </p>
       ) : (
         <>
+          {youtubeStatusQuery.isLoading ? (
+            <p className="dashboard-transcript-notice" role="status">Checking YouTube authorization…</p>
+          ) : youtubeStatusQuery.data?.data.configured && youtubeStatusQuery.data.data.connected ? (
+            <button
+              className="dashboard-button"
+              type="button"
+              onClick={() => void handleImportCaptions()}
+              disabled={importResult.isLoading || transcriptIsLoading || saveResult.isLoading || deleteResult.isLoading}
+            >
+              {importResult.isLoading ? 'Importing captions…' : 'Import captions'}
+            </button>
+          ) : youtubeStatusQuery.error ? (
+            <p className="dashboard-transcript-error" role="alert">
+              {getApiErrorDetails(youtubeStatusQuery.error, 'YouTube authorization status could not be loaded.').message}
+            </p>
+          ) : youtubeStatusQuery.data?.data.configured ? (
+            <p className="dashboard-transcript-notice">
+              Connect with YouTube in <Link to="/dashboard/settings">Settings</Link> using the account that owns this channel.
+            </p>
+          ) : (
+            <p className="dashboard-transcript-notice" role="status">
+              Automatic caption import is not configured. Paste or upload a transcript below.
+            </p>
+          )}
           {!transcript && (
             <div className="dashboard-transcript-needed">
               <strong>Transcript needed</strong>

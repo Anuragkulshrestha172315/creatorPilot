@@ -28,6 +28,7 @@ type ChannelDao = Pick<
 interface ChannelControllerDependencies {
   dao: ChannelDao;
   youtube: YouTubeService;
+  revokeYouTubeAuthorization?: (userId: string) => Promise<boolean>;
   now?: () => Date;
   createLockId?: () => string;
 }
@@ -98,6 +99,7 @@ const channelStateResponse = (
 export const createChannelController = ({
   dao,
   youtube,
+  revokeYouTubeAuthorization = async () => true,
   now = () => new Date(),
   createLockId = randomUUID,
 }: ChannelControllerDependencies) => {
@@ -226,9 +228,16 @@ export const createChannelController = ({
   });
 
   const disconnect: RequestHandler = asyncHandler(async (req, res) => {
-    await dao.deleteChannelForUser(getUserId(req));
+    const userId = getUserId(req);
+    const youtubeAccessRevoked = await revokeYouTubeAuthorization(userId);
+    await dao.deleteChannelForUser(userId);
     res.status(200).json(
-      apiResponse({ message: 'YouTube channel disconnected.', data: { connected: false } }),
+      apiResponse({
+        message: youtubeAccessRevoked
+          ? 'YouTube channel disconnected.'
+          : 'Channel data was deleted, but Google revocation could not be confirmed. Remove CreatorPilot from your Google Account third-party connections.',
+        data: { connected: false, youtubeAccessRevoked },
+      }),
     );
   });
 

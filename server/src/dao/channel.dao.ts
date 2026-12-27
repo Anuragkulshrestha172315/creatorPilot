@@ -3,6 +3,7 @@ import { ChannelModel } from '../models/Channel.js';
 import { VideoModel } from '../models/Video.js';
 import { CommentModel } from '../models/Comment.js';
 import { CommentImportModel } from '../models/CommentImport.js';
+import { YouTubeOAuthCredentialModel } from '../models/YouTubeOAuthCredential.js';
 import { AppError } from '../utils/AppError.js';
 import type {
   ChannelDocument,
@@ -12,7 +13,9 @@ import type {
   VideoRecord,
   VideoResource,
   VideoSortBy,
+  VideoTranscript,
 } from '../types/channel.types.js';
+import type { YouTubeOAuthCredentialResource } from '../types/youtubeOAuth.types.js';
 
 export type ChannelLockResult =
   | { status: 'acquired' }
@@ -334,15 +337,58 @@ export const findTranscriptForVideo = async (
   return video?.transcript ?? null;
 };
 
+export const findYouTubeOAuthCredentialForUser = async (
+  userId: string,
+): Promise<YouTubeOAuthCredentialResource | null> => {
+  const record = await YouTubeOAuthCredentialModel.findOne({ userId })
+    .select('+encryptedRefreshToken')
+    .exec();
+  return record
+    ? { channelId: record.channelId, encryptedRefreshToken: record.encryptedRefreshToken }
+    : null;
+};
+
+export const saveYouTubeOAuthCredentialForUser = async (
+  userId: string,
+  channelId: string,
+  encryptedRefreshToken: string,
+): Promise<void> => {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const ownsChannel = await ChannelModel.exists({
+        userId: userObjectId(userId),
+        channelId,
+      }).session(session).exec();
+      if (!ownsChannel) {
+        throw new AppError(409, 'The connected channel changed before YouTube authorization completed.');
+      }
+
+      await YouTubeOAuthCredentialModel.updateOne(
+        { userId },
+        { $set: { channelId, encryptedRefreshToken } },
+        { upsert: true, runValidators: true, session },
+      ).exec();
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
+export const deleteYouTubeOAuthCredentialForUser = async (userId: string): Promise<void> => {
+  await YouTubeOAuthCredentialModel.deleteOne({ userId }).exec();
+};
+
 export const saveTranscriptForVideo = async (
   userId: string,
   videoId: string,
   text: string,
   updatedAt: Date,
+  source: VideoTranscript['source'] = 'manual',
 ): Promise<void> => {
   const result = await VideoModel.updateOne(
     { userId, videoId },
-    { $set: { transcript: { text, source: 'manual', updatedAt }, hasTranscript: true } },
+    { $set: { transcript: { text, source, updatedAt }, hasTranscript: true } },
     { runValidators: true },
   ).exec();
   if (result.matchedCount !== 1) throw new AppError(404, 'Video was not found.');
@@ -363,6 +409,7 @@ export const deleteChannelForUser = async (userId: string): Promise<void> => {
       await VideoModel.deleteMany({ userId }, { session }).exec();
       await CommentModel.deleteMany({ userId }, { session }).exec();
       await CommentImportModel.deleteMany({ userId }, { session }).exec();
+      await YouTubeOAuthCredentialModel.deleteOne({ userId }, { session }).exec();
     });
   } finally {
     await session.endSession();

@@ -26,6 +26,25 @@ const createUserRateLimiter = (limit: number) =>
 export const channelRequestLimiter = createUserRateLimiter(120);
 export const channelMutationLimiter = createUserRateLimiter(20);
 export const channelRefreshLimiter = createUserRateLimiter(6);
+export const youtubeOAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.authUser?.id ?? 'unauthenticated',
+  handler: (_req, _res, next) => {
+    next(new AppError(429, 'Too many YouTube authorization requests. Please try again later.'));
+  },
+});
+export const youtubeOAuthCallbackLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, _res, next) => {
+    next(new AppError(429, 'Too many YouTube authorization callbacks. Please try again later.'));
+  },
+});
 
 export const transcriptLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -47,5 +66,16 @@ export const commentImportLimiter = rateLimit({
   keyGenerator: (req) => `${req.authUser?.id ?? 'unauthenticated'}:${req.params.videoId ?? 'unknown'}`,
   handler: (_req, _res, next) => {
     next(new AppError(429, 'Too many comment imports for this video. Please try again later.'));
+  },
+});
+
+export const captionImportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `${req.authUser?.id ?? 'unauthenticated'}:${req.params.videoId ?? 'unknown'}`,
+  handler: (_req, _res, next) => {
+    next(new AppError(429, 'Too many caption imports for this video. Please try again later.'));
   },
 });

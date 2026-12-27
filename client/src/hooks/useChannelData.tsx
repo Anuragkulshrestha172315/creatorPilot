@@ -21,6 +21,7 @@ import {
 import { useAppSelector } from '../store/hooks';
 import { getApiErrorDetails } from '../utils/apiErrors';
 import type { Channel, Video } from '../types/youtube';
+import type { ApiResponse } from '../types/auth';
 
 interface PreviewState {
   previewEnabled: boolean;
@@ -56,7 +57,10 @@ export interface ChannelData {
   videoError: unknown;
   connectChannel: (url: string) => Promise<unknown>;
   refreshChannel: () => Promise<unknown>;
-  disconnectChannel: () => Promise<unknown>;
+  disconnectChannel: () => Promise<ApiResponse<{
+    connected: false;
+    youtubeAccessRevoked: boolean;
+  }>>;
   isConnecting: boolean;
   isRefreshing: boolean;
   isDisconnecting: boolean;

@@ -98,6 +98,26 @@ const resolvedRefreshTokenSecret = refreshTokenSecret?.trim()
   ? refreshTokenSecret
   : createDevelopmentSecret();
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() || null;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || null;
+const googleRedirectUri = process.env.GOOGLE_REDIRECT_URI?.trim() || null;
+const tokenEncryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() || null;
+
+if (tokenEncryptionKey && !/^[a-f\d]{64}$/iu.test(tokenEncryptionKey)) {
+  throw new Error('TOKEN_ENCRYPTION_KEY must be a 32-byte key encoded as 64 hexadecimal characters.');
+}
+
+if (googleRedirectUri) {
+  try {
+    const parsedRedirectUri = new URL(googleRedirectUri);
+    if (!['http:', 'https:'].includes(parsedRedirectUri.protocol)) {
+      throw new Error();
+    }
+  } catch {
+    throw new Error('GOOGLE_REDIRECT_URI must be a valid HTTP or HTTPS URL.');
+  }
+}
+
 if (!isProduction && (!accessTokenSecret?.trim() || !refreshTokenSecret?.trim())) {
   console.warn('Auth token secrets are ephemeral in this environment; set ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET to persist sessions across restarts.');
 }
@@ -110,6 +130,10 @@ export const env = {
   CLIENT_URL: clientUrl,
   ACCESS_TOKEN_SECRET: resolvedAccessTokenSecret,
   REFRESH_TOKEN_SECRET: resolvedRefreshTokenSecret,
+  GOOGLE_CLIENT_ID: googleClientId,
+  GOOGLE_CLIENT_SECRET: googleClientSecret,
+  GOOGLE_REDIRECT_URI: googleRedirectUri,
+  TOKEN_ENCRYPTION_KEY: tokenEncryptionKey,
   SMTP: hasSmtp
     ? {
         host: smtpValues.host!,

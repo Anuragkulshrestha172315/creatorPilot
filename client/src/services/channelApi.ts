@@ -53,6 +53,16 @@ export interface VideoTranscriptData {
   transcript: VideoTranscript | null;
 }
 
+export interface YouTubeOAuthStatusData {
+  configured: boolean;
+  connected: boolean;
+}
+
+export interface YouTubeCaptionImportData {
+  videoId: string;
+  transcript: VideoTranscript;
+}
+
 export interface VideoComment {
   id: string;
   videoId: string;
@@ -115,11 +125,15 @@ const videoTranscriptTag = (userId: string, videoId: string) => ({
   type: 'VideoTranscript' as const,
   id: `${userId}:${videoId}`,
 });
+const youtubeOAuthTag = (userId: string) => ({
+  type: 'YouTubeOAuth' as const,
+  id: userId,
+});
 
 export const channelApi = createApi({
   reducerPath: 'channelApi',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Channel', 'VideoComments', 'VideoTranscript'],
+  tagTypes: ['Channel', 'VideoComments', 'VideoTranscript', 'YouTubeOAuth'],
   endpoints: (builder) => ({
     getChannel: builder.query<ApiResponse<ChannelState>, string>({
       query: () => 'channel',
@@ -182,6 +196,40 @@ export const channelApi = createApi({
         ...userChannelTag(userId),
       ],
     }),
+    getYouTubeOAuthStatus: builder.query<
+      ApiResponse<YouTubeOAuthStatusData>,
+      string
+    >({
+      query: () => 'channel/youtube/oauth/status',
+      providesTags: (_result, _error, userId) => [youtubeOAuthTag(userId)],
+    }),
+    startYouTubeOAuth: builder.mutation<
+      ApiResponse<{ authorizationUrl: string }>,
+      { userId: string }
+    >({
+      query: () => ({ url: 'channel/youtube/oauth/start', method: 'GET' }),
+    }),
+    disconnectYouTubeOAuth: builder.mutation<
+      ApiResponse<{ connected: false; revoked: boolean }>,
+      { userId: string }
+    >({
+      query: () => ({ url: 'channel/youtube/oauth', method: 'DELETE' }),
+      invalidatesTags: (_result, _error, { userId }) => [youtubeOAuthTag(userId)],
+    }),
+    importVideoCaptions: builder.mutation<
+      ApiResponse<YouTubeCaptionImportData>,
+      { userId: string; videoId: string }
+    >({
+      query: ({ userId: _userId, videoId }) => ({
+        url: `channel/videos/${encodeURIComponent(videoId)}/captions/import`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, _error, { userId, videoId }) => [
+        videoTranscriptTag(userId, videoId),
+        youtubeOAuthTag(userId),
+        ...userChannelTag(userId),
+      ],
+    }),
     getVideoCommentStatus: builder.query<
       ApiResponse<VideoCommentStatusData>,
       { userId: string; videoId: string }
@@ -235,11 +283,14 @@ export const channelApi = createApi({
       invalidatesTags: (_result, _error, { userId }) => userChannelTag(userId),
     }),
     disconnectChannel: builder.mutation<
-      ApiResponse<{ connected: false }>,
+      ApiResponse<{ connected: false; youtubeAccessRevoked: boolean }>,
       { userId: string }
     >({
       query: () => ({ url: 'channel', method: 'DELETE' }),
-      invalidatesTags: (_result, _error, { userId }) => userChannelTag(userId),
+      invalidatesTags: (_result, _error, { userId }) => [
+        ...userChannelTag(userId),
+        youtubeOAuthTag(userId),
+      ],
     }),
   }),
 });
@@ -253,7 +304,11 @@ export const {
   useGetChannelVideoQuery,
   useGetVideoTranscriptQuery,
   useGetChannelVideosQuery,
+  useGetYouTubeOAuthStatusQuery,
   useImportVideoCommentsMutation,
+  useImportVideoCaptionsMutation,
+  useStartYouTubeOAuthMutation,
+  useDisconnectYouTubeOAuthMutation,
   useSaveVideoTranscriptMutation,
   useDeleteVideoTranscriptMutation,
   useRefreshChannelMutation,

@@ -1,17 +1,22 @@
 import { Router } from 'express';
+import express from 'express';
 import * as channelDao from '../dao/channel.dao.js';
 import * as commentDao from '../dao/comment.dao.js';
 import { createChannelController } from '../controller/channel.controller.js';
 import { createCommentsController } from '../controller/comments.controller.js';
 import { createTranscriptsController } from '../controller/transcripts.controller.js';
+import { createYouTubeOAuthController } from '../controller/youtubeOAuth.controller.js';
 import { authenticate } from '../middleware/authenticate.js';
 import {
+  captionImportLimiter,
   channelMutationLimiter,
   channelRefreshLimiter,
   channelRequestLimiter,
   commentImportLimiter,
   requireYouTubeApiKey,
   transcriptLimiter,
+  youtubeOAuthCallbackLimiter,
+  youtubeOAuthLimiter,
 } from '../middleware/channelAccess.js';
 import {
   channelLinkValidators,
@@ -23,11 +28,26 @@ import {
 import { validateRequest } from '../middleware/validateRequest.js';
 import { env } from '../config/env.js';
 import { createYouTubeService } from '../services/youtube.service.js';
-import express from 'express';
+import { createYouTubeOAuthService } from '../services/youtubeOAuth.service.js';
 
+const youtubeOAuthController = createYouTubeOAuthController({
+  dao: channelDao,
+  google: createYouTubeOAuthService({
+    clientId: env.GOOGLE_CLIENT_ID ?? '',
+    clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
+    redirectUri: env.GOOGLE_REDIRECT_URI ?? '',
+  }),
+  clientId: env.GOOGLE_CLIENT_ID,
+  clientSecret: env.GOOGLE_CLIENT_SECRET,
+  redirectUri: env.GOOGLE_REDIRECT_URI,
+  encryptionKey: env.TOKEN_ENCRYPTION_KEY,
+  stateSecret: env.ACCESS_TOKEN_SECRET,
+  clientUrl: env.CLIENT_URL,
+});
 const controller = createChannelController({
   dao: channelDao,
   youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),
+  revokeYouTubeAuthorization: youtubeOAuthController.revokeForUser,
 });
 const commentsController = createCommentsController({
   dao: { ...channelDao, ...commentDao },
@@ -37,7 +57,17 @@ const transcriptsController = createTranscriptsController({ dao: channelDao });
 
 export const channelRouter = Router();
 
+channelRouter.get(
+  '/youtube/oauth/callback',
+  youtubeOAuthCallbackLimiter,
+  youtubeOAuthController.callback,
+);
+
 channelRouter.use(authenticate, channelRequestLimiter);
+
+channelRouter.get('/youtube/oauth/start', youtubeOAuthLimiter, youtubeOAuthController.start);
+channelRouter.get('/youtube/oauth/status', youtubeOAuthController.status);
+channelRouter.delete('/youtube/oauth', youtubeOAuthLimiter, youtubeOAuthController.disconnect);
 
 const transcriptPath = '/videos/:videoId/transcript';
 channelRouter.get(
@@ -62,6 +92,13 @@ channelRouter.delete(
   videoIdValidators,
   validateRequest,
   transcriptsController.deleteTranscript,
+);
+channelRouter.post(
+  '/videos/:videoId/captions/import',
+  videoIdValidators,
+  validateRequest,
+  captionImportLimiter,
+  youtubeOAuthController.importCaptions,
 );
 
 channelRouter.use(requireYouTubeApiKey(env.YOUTUBE_API_KEY));
