@@ -21,6 +21,11 @@ export interface StoredCommentImportStatus {
   fetchedAt: Date | null;
   lastAttemptAt: Date;
   totalComments: number;
+  jobId?: string;
+  progress?: number;
+  attempts?: number;
+  failureMessage?: string;
+  retryable?: boolean;
   lockUntil?: Date;
   cooldownUntil?: Date;
 }
@@ -32,7 +37,7 @@ const safeRetrySeconds = (until: Date | undefined, now: Date): number =>
 
 const findImportState = (userId: string, videoId: string) =>
   CommentImportModel.findOne({ userId, videoId })
-    .select('+lockId +lockUntil +cooldownUntil')
+    .select('+lockId +lockUntil +cooldownUntil +jobId +failureMessage +retryable')
     .exec();
 
 const getLockStatus = (
@@ -130,6 +135,84 @@ export const failCommentImport = async (
   ).exec();
 };
 
+  export const setCommentImportJob = async (
+    userId: string,
+    videoId: string,
+    lockId: string,
+    jobId: string,
+    now: Date,
+  ): Promise<void> => {
+    await CommentImportModel.updateOne(
+      { userId, videoId, lockId },
+      { $set: { status: 'queued', jobId, progress: 0, attempts: 0, lastAttemptAt: now } },
+    ).exec();
+  };
+
+  export const setCommentImportProgress = async (
+    userId: string,
+    videoId: string,
+    jobId: string,
+    progress: number,
+    status: 'running' | 'queued' = 'running',
+    attempts = 0,
+  ): Promise<void> => {
+    await CommentImportModel.updateOne(
+      { userId, videoId, jobId },
+      { $set: { status, progress, attempts } },
+    ).exec();
+  };
+
+  export const failCommentImportJob = async (
+    userId: string,
+    videoId: string,
+    jobId: string,
+    failureCode: CommentImportFailureCode,
+    message: string,
+    retryable: boolean,
+    cooldownUntil: Date,
+    attempts: number,
+  ): Promise<void> => {
+    await CommentImportModel.updateOne(
+      { userId, videoId, jobId },
+      {
+        $set: {
+          status: 'error',
+          failureCode,
+          failureMessage: message,
+          retryable,
+          cooldownUntil,
+          attempts,
+        },
+        $unset: { lockId: 1, lockUntil: 1 },
+      },
+    ).exec();
+  };
+
+  export const findCommentImportJobForUser = async (
+    userId: string,
+    jobId: string,
+  ): Promise<StoredCommentImportStatus & { videoId: string } | null> => {
+    const record = await CommentImportModel.findOne({ userId, jobId })
+      .select('+lockId +lockUntil +cooldownUntil +jobId +failureMessage +retryable')
+      .exec();
+    if (!record) return null;
+    return {
+      videoId: record.videoId,
+      status: record.status,
+      ...(record.failureCode ? { failureCode: record.failureCode } : {}),
+      fetchedAt: record.fetchedAt ?? null,
+      lastAttemptAt: record.lastAttemptAt,
+      totalComments: record.totalComments,
+      jobId: record.jobId,
+      progress: record.progress ?? 0,
+      attempts: record.attempts ?? 0,
+      ...(record.failureMessage ? { failureMessage: record.failureMessage } : {}),
+      ...(record.retryable !== undefined ? { retryable: record.retryable } : {}),
+      ...(record.lockUntil ? { lockUntil: record.lockUntil } : {}),
+      ...(record.cooldownUntil ? { cooldownUntil: record.cooldownUntil } : {}),
+    };
+  };
+
 export const saveImportedComments = async (
   userId: string,
   videoId: string,
@@ -211,6 +294,11 @@ export const findCommentImportForUser = async (
     fetchedAt: record.fetchedAt ?? null,
     lastAttemptAt: record.lastAttemptAt,
     totalComments: record.totalComments,
+    ...(record.jobId ? { jobId: record.jobId } : {}),
+    progress: record.progress ?? 0,
+    attempts: record.attempts ?? 0,
+    ...(record.failureMessage ? { failureMessage: record.failureMessage } : {}),
+    ...(record.retryable !== undefined ? { retryable: record.retryable } : {}),
     ...(record.lockUntil ? { lockUntil: record.lockUntil } : {}),
     ...(record.cooldownUntil ? { cooldownUntil: record.cooldownUntil } : {}),
   };

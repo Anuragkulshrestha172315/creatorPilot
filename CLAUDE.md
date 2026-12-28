@@ -12,7 +12,7 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-**Day 1, Phase A email authentication, Day 3 dashboard UI, Day 4 public YouTube channel integration, Day 5 comments ingestion/video player, and Day 6 transcript input are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel, video, and on-demand comment data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
+**Day 1, Phase A email authentication, Day 3 dashboard UI, Day 4 public YouTube channel integration, Day 5 comments ingestion/video player, Day 6 transcript input, and Day 7 background comment imports are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel, video, and on-demand comment data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
 
 YouTube OAuth is used only for the Day 6B own-channel caption import; it is not Google sign-in. Google sign-in is postponed until after Day 15.
 
@@ -31,7 +31,8 @@ YouTube OAuth is used only for the Day 6B own-channel caption import; it is not 
 - Day 5 comments and player: protected user-scoped import/status/list routes for stored comments, latest 500 threads per video, atomic per-video import locks and cooldowns, unique upserts and transactional replacement. Failed imports preserve previous comments; disconnect and video removal cascade-delete comment data; comments older than 30 days are hidden. The detail page uses a responsive `youtube-nocookie.com` player, accessible Comments/Transcript/Topics tabs, debounced stored-comment search, sorting, and pagination.
 - Day 6 transcript input: one manual transcript per user/video is embedded on the user-scoped video record with a `source` field and update time. Protected read/save/delete routes validate text and format, normalize SRT cues and timestamp-only lines, and use a transcript-specific request limit and route-only larger JSON body limit. Transcript-bearing videos remain stored when they leave the latest 50 and are omitted from the latest-video listing; channel disconnect deletes them with the video records. The detail Transcript tab supports paste and UTF-8 `.txt`/`.srt` upload, replace/delete confirmations, character count, updated time, and explicit needed/loading/success/error states. The video list shows a matching “Transcript needed” badge.
 - Day 6B own-channel caption import: separate protected YouTube authorization-code flow using only the `youtube.force-ssl` scope, signed five-minute state tied to the CreatorPilot user, and server-side channel ownership verification. Refresh tokens are AES-256-GCM encrypted in a user-scoped credential collection; access tokens remain transient and are never sent to the client. Transcript-tab imports are on demand, prefer a non-ASR track, clean SRT and save with `source: 'youtube'`; manual paste/upload remains available. OAuth and channel disconnect attempt token revocation and delete local credentials. All Google OAuth settings are optional.
-- Database-free server tests cover token helpers, password hashing, request validation, auth rate-limit separation, YouTube channel/comments behavior, transcript validation/cleanup and lifecycle, and mocked Google OAuth state, ownership, errors, disconnect, and user isolation.
+- Day 7 background processing: comment imports use BullMQ and the existing Redis service, return HTTP 202 plus a user-scoped job ID, and continue in a worker. Job state and progress persist through Redis/Mongo state and survive page refresh. Worker retries use exponential backoff and a timeout; quota, permission, disabled-comments, unavailable-video, and disconnect failures are terminal where appropriate. Duplicate active imports are locked out, comments remain idempotent through unique upserts/replacement, disconnected channels invalidate running jobs, and finished jobs are removed automatically.
+- Database-free server tests cover token helpers, password hashing, request validation, auth rate-limit separation, YouTube channel/comments behavior, background duplicate/retry/disconnect/user-isolation behavior, transcript validation/cleanup and lifecycle, and mocked Google OAuth state, ownership, errors, disconnect, and user isolation.
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
 - Mongoose was moved to the 9.x line after the 8.x MongoDB driver dependency reported critical audit findings. The current server production dependency audit reports zero vulnerabilities.
@@ -83,17 +84,24 @@ Day 6B verification (2026-12-28):
 - Client: `npm run typecheck` and `npm run build`.
 - `git diff --check` passed.
 
+Day 7 verification (2026-12-28):
+
+- Server: `npm test` passed (40 tests), `npm run typecheck`, and `npm run build`.
+- Client: `npm run typecheck` and `npm run build`.
+- `git diff --check` passed.
+
 ### Pending
 
 - YouTube OAuth is not included in the public-data channel integration.
 - Google sign-in is postponed until after Day 15.
 - Manual UI tests pending: paste/save/view/replace/delete; `.txt` and `.srt` upload and cleanup; validation and loading/success/error states; mobile layout; transcript badge and preservation after a video leaves the latest 50; disconnect transcript cascade.
 - Manual UI tests pending: authorize and cancel OAuth; authorized-account ownership mismatch; connect/disconnect and channel-disconnect revocation; import manual and ASR-only captions; no captions, permission denial, download refusal, quota exhaustion, and expired/revoked access; replacement confirmation; mobile layout. Browser testing was not run.
+- Manual UI tests pending: queued/running/progress states across refresh, retry after transient failure, terminal quota/permission/disabled states, Redis-down import error, and disconnect during a running import.
 
 ## Tech stack
 
 - Node.js `>=22`, npm, TypeScript, ESM.
-- Server: Express 5, Mongoose 9, dotenv, bcryptjs, jsonwebtoken, express-validator, Nodemailer, Helmet, CORS, cookie-parser, express-rate-limit, Morgan, tsx.
+- Server: Express 5, Mongoose 9, BullMQ, dotenv, bcryptjs, jsonwebtoken, express-validator, Nodemailer, Helmet, CORS, cookie-parser, express-rate-limit, Morgan, tsx.
 - Client: React 19, Vite 6, React Router 7, Tailwind CSS 3, Redux Toolkit, RTK Query, React Redux, async-mutex.
 - Local development containers: `node:22-alpine` client/server and `redis:7-alpine`.
 - MongoDB is hosted externally (Atlas); there is no MongoDB Compose service.
@@ -164,6 +172,7 @@ Both `package-lock.json` files and the remaining project configuration files are
 - YouTube API access uses only the optional server-side `YOUTUBE_API_KEY`, sent in the `X-goog-api-key` header. The API key is never sent to the client or included in URLs/logs/errors. Without the key, channel routes return HTTP 503 while the application can still start.
 - Channel and video persistence is scoped to the authenticated user. Refresh fetches complete before transactional replacement, so failed fetches preserve stored data. Refresh locks and per-user rate limits prevent concurrent/excess requests; data older than 30 days is not served.
 - Comment import uses `commentThreads.list` only, with the API key in `X-goog-api-key`, up to five 100-thread pages, and no YouTube calls during comment search/listing. Comment records and import status are user/video scoped; atomic locks and cooldowns prevent overlapping or excessive imports. Successful imports replace stored threads transactionally, while failures retain the previous fetched comments.
+- Comment import jobs use BullMQ over Redis. A request returns a protected job ID instead of running YouTube fetches synchronously. The worker validates channel/video ownership, reports queued/running/progress/completed/failed state, retries transient failures up to three attempts with exponential backoff, and times out safely. Quota and permission failures are terminal; disconnect removes the owner’s ability to complete or see an in-flight job. Redis failures return a clear 503 while the API and worker can remain running. Finished jobs are retained briefly and pruned automatically.
 - Transcripts are embedded in user-scoped video records, with one transcript per video and `source: 'manual'` for current saves (`youtube` remains available for future imports). Refresh marks the current latest 50 and removes old videos only when they have no transcript; older transcript-bearing videos remain accessible by their video URL but do not appear in the latest list. Disconnect deletes their video records and transcripts together.
 - Transcript content is accepted only as plain text with `text` or `srt` format, capped at 200,000 characters, and checked for binary control content. Only the transcript PUT route gets the larger JSON body limit; the app-wide body limit remains 16 KB. Transcript endpoints use authentication, channel/video ownership checks, and a per-user/per-video rate limit.
 - YouTube caption authorization uses a server-side OAuth authorization-code exchange and a signed, five-minute state JWT bound to the authenticated user. It requests only `youtube.force-ssl`; `channels.list(mine=true)` must include the connected channel before a refresh token is stored. Refresh tokens use AES-256-GCM with a random IV and an environment-provided 32-byte key; encrypted values are user-scoped and excluded from normal queries. Access tokens are never persisted or returned. The callback redirects only to the configured client origin; OAuth errors are represented by safe status codes in the Settings URL. Caption tracks/downloads use the authorized access token on demand, preferring non-ASR tracks, then save cleaned content with `source: 'youtube'`.
@@ -172,7 +181,7 @@ Both `package-lock.json` files and the remaining project configuration files are
 
 ## Environment
 
-The server reads `MONGODB_URI`, `PORT`, `NODE_ENV`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_URL`, optional `YOUTUBE_API_KEY`, optional SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`), and optional YouTube OAuth variables (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`). Production requires distinct unique random token secrets of at least 32 characters, `CLIENT_URL`, and complete SMTP settings. `YOUTUBE_API_KEY` and all Google OAuth variables are optional; the application starts without them. YouTube OAuth requires all four values; `TOKEN_ENCRYPTION_KEY` must be 32 random bytes encoded as 64 hexadecimal characters. Generate one with `openssl rand -hex 32`.
+The server reads `MONGODB_URI`, `PORT`, `NODE_ENV`, `REDIS_URL`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_URL`, optional `YOUTUBE_API_KEY`, optional SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`), and optional YouTube OAuth variables (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`). Production requires distinct unique random token secrets of at least 32 characters, `CLIENT_URL`, and complete SMTP settings. `YOUTUBE_API_KEY` and all Google OAuth variables are optional; the application starts without them. `REDIS_URL` defaults to local Redis and Compose uses the `redis` service hostname. YouTube OAuth requires all four values; `TOKEN_ENCRYPTION_KEY` must be 32 random bytes encoded as 64 hexadecimal characters. Generate one with `openssl rand -hex 32`.
 
 For the local Google OAuth Web application, register this exact Authorized redirect URI and set the same value as `GOOGLE_REDIRECT_URI`: `http://localhost:5000/api/v1/channel/youtube/oauth/callback`. Production must register the exact HTTPS callback URL for its API host. The server Docker Compose service passes these optional values from `server/.env` through its `env_file`. Keep actual values only in the ignored local `server/.env`.
 
@@ -205,7 +214,8 @@ The protected router at `/api/v1/channel` exposes:
 - `POST /api/v1/channel/refresh` and `DELETE /api/v1/channel` to refresh or disconnect (deleting the user's stored channel/videos).
 - `GET /api/v1/channel/videos` with `page`, `limit`, `search`, `sortBy` (`publishedAt`, `views`, `likes`, `comments`, `title`), and `order` (`asc`, `desc`) query parameters.
 - `GET /api/v1/channel/videos/:videoId` for a video belonging to that user's connected channel.
-- `POST /api/v1/channel/videos/:videoId/comments/import` to import or re-import up to 500 public comment threads.
+- `POST /api/v1/channel/videos/:videoId/comments/import` to queue a comment import and return HTTP 202 with a protected job ID.
+- `GET /api/v1/channel/jobs/:jobId` to read status, progress, attempts, retryability, and failure details for a job owned by the authenticated user.
 - `GET /api/v1/channel/videos/:videoId/comments/status` for import state, count, last fetched time, cooldown, and safe error message.
 - `GET /api/v1/channel/videos/:videoId/comments` with `page`, `limit`, `search`, `sortBy` (`time`, `likes`), and `order` (`asc`, `desc`) to list stored comments.
 - `GET /api/v1/channel/videos/:videoId/transcript` to read a transcript or return `transcript: null`.

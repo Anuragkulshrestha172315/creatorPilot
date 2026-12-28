@@ -76,6 +76,8 @@ export interface VideoComment {
 
 export type CommentImportStatus =
   | 'not-imported'
+  | 'queued'
+  | 'running'
   | 'importing'
   | 'completed'
   | 'disabled'
@@ -90,6 +92,10 @@ export interface VideoCommentStatusData {
   cooldownUntil: string | null;
   isImporting: boolean;
   message: string | null;
+  jobId: string | null;
+  progress: number;
+  attempts: number;
+  retryable: boolean;
 }
 
 export interface VideoCommentsData {

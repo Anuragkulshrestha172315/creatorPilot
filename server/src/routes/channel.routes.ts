@@ -29,6 +29,7 @@ import { validateRequest } from '../middleware/validateRequest.js';
 import { env } from '../config/env.js';
 import { createYouTubeService } from '../services/youtube.service.js';
 import { createYouTubeOAuthService } from '../services/youtubeOAuth.service.js';
+import { createBackgroundJobs } from '../services/backgroundJobs.service.js';
 
 const youtubeOAuthController = createYouTubeOAuthController({
   dao: channelDao,
@@ -49,9 +50,15 @@ const controller = createChannelController({
   youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),
   revokeYouTubeAuthorization: youtubeOAuthController.revokeForUser,
 });
+const backgroundJobs = createBackgroundJobs({
+  redisUrl: env.REDIS_URL,
+  dao: { ...channelDao, ...commentDao },
+  youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),
+});
 const commentsController = createCommentsController({
   dao: { ...channelDao, ...commentDao },
   youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),
+  jobs: backgroundJobs,
 });
 const transcriptsController = createTranscriptsController({ dao: channelDao });
 
@@ -126,6 +133,10 @@ channelRouter.post(
   validateRequest,
   commentImportLimiter,
   commentsController.importComments,
+);
+channelRouter.get(
+  '/jobs/:jobId',
+  commentsController.getJob,
 );
 channelRouter.get(
   '/videos/:videoId/comments/status',

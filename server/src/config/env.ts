@@ -126,6 +126,7 @@ export const env = {
   MONGODB_URI: mongodbUri,
   PORT: port,
   NODE_ENV: nodeEnv,
+  REDIS_URL: process.env.REDIS_URL?.trim() || 'redis://localhost:6379',
   YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY?.trim() || null,
   CLIENT_URL: clientUrl,
   ACCESS_TOKEN_SECRET: resolvedAccessTokenSecret,

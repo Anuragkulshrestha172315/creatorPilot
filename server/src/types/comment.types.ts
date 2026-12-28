@@ -27,10 +27,20 @@ export interface CommentRecord {
 
 export type CommentDocument = HydratedDocument<CommentRecord>;
 
-export type CommentImportStatusValue = 'importing' | 'completed' | 'disabled' | 'error';
+export type CommentImportStatusValue =
+  | 'queued'
+  | 'running'
+  | 'importing'
+  | 'completed'
+  | 'disabled'
+  | 'error';
 export type CommentImportFailureCode =
   | 'comments-disabled'
   | 'video-unavailable'
+  | 'permission-denied'
+  | 'quota-exceeded'
+  | 'redis-unavailable'
+  | 'disconnected'
   | 'upstream-error'
   | 'interrupted';
 
@@ -42,6 +52,11 @@ export interface CommentImportStatusRecord {
   fetchedAt?: Date;
   lastAttemptAt: Date;
   totalComments: number;
+  jobId?: string;
+  progress?: number;
+  attempts?: number;
+  failureMessage?: string;
+  retryable?: boolean;
   lockId?: string;
   lockUntil?: Date;
   cooldownUntil?: Date;

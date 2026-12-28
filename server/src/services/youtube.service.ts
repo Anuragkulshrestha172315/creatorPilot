@@ -161,6 +161,10 @@ const getReasonSafeMessage = (status: number, reason: string | null): AppError =
     return new AppError(503, 'YouTube data quota is currently unavailable. Try again later.');
   }
 
+  if (status === 403) {
+    return new AppError(403, 'YouTube denied permission to access this data.');
+  }
+
   if (
     ['keyInvalid', 'accessNotConfigured', 'ipRefererBlocked', 'API_KEY_SERVICE_BLOCKED'].includes(
       reason ?? '',

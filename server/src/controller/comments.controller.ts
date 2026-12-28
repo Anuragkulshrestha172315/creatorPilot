@@ -5,6 +5,7 @@ import type * as channelDao from '../dao/channel.dao.js';
 import type * as commentDao from '../dao/comment.dao.js';
 import type { YouTubeService } from '../services/youtube.service.js';
 import type { CommentImportFailureCode } from '../types/comment.types.js';
+import type { BackgroundJobManager } from '../services/backgroundJobs.service.js';
 import { AppError } from '../utils/AppError.js';
 import { apiResponse } from '../utils/apiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -22,13 +23,16 @@ type CommentsDao = Pick<
     | 'acquireCommentImportLock'
     | 'failCommentImport'
     | 'findCommentImportForUser'
+    | 'findCommentImportJobForUser'
     | 'listCommentsForVideo'
     | 'saveImportedComments'
+    | 'setCommentImportJob'
   >;
 
 interface CommentsControllerDependencies {
   dao: CommentsDao;
   youtube: Pick<YouTubeService, 'fetchVideoComments'>;
+  jobs?: BackgroundJobManager;
   now?: () => Date;
   createLockId?: () => string;
 }
@@ -78,6 +82,10 @@ const getFailureMessage = (failureCode: CommentImportFailureCode | undefined): s
   if (failureCode === 'comments-disabled') return 'Comments are disabled for this video.';
   if (failureCode === 'video-unavailable') return 'The video is no longer available on YouTube.';
   if (failureCode === 'interrupted') return 'The previous comments import did not finish. Try again.';
+  if (failureCode === 'permission-denied') return 'YouTube denied permission to import comments.';
+  if (failureCode === 'quota-exceeded') return 'YouTube data quota is currently unavailable. Try again later.';
+  if (failureCode === 'redis-unavailable') return 'Background processing is unavailable because Redis is down.';
+  if (failureCode === 'disconnected') return 'The channel was disconnected or this video is no longer available.';
   if (failureCode === 'upstream-error') return 'Comments could not be imported. Try again later.';
   return null;
 };
@@ -85,6 +93,7 @@ const getFailureMessage = (failureCode: CommentImportFailureCode | undefined): s
 export const createCommentsController = ({
   dao,
   youtube,
+  jobs,
   now = () => new Date(),
   createLockId = randomUUID,
 }: CommentsControllerDependencies) => {
@@ -131,8 +140,36 @@ export const createCommentsController = ({
           fetchedAt: record?.fetchedAt?.toISOString() ?? null,
           totalComments: freshCommentsAvailable ? record?.totalComments ?? 0 : 0,
           cooldownUntil: record?.cooldownUntil?.toISOString() ?? null,
-          isImporting: status === 'importing',
-          message: getFailureMessage(failureCode),
+          isImporting: ['queued', 'running', 'importing'].includes(status),
+          message: record?.failureMessage ?? getFailureMessage(failureCode),
+          jobId: record?.jobId ?? null,
+          progress: record?.progress ?? 0,
+          attempts: record?.attempts ?? 0,
+          retryable: record?.retryable ?? false,
+        },
+      }),
+    );
+  });
+
+  const getJob: RequestHandler = asyncHandler(async (req, res) => {
+    const userId = getUserId(req);
+    const jobId = queryString(req.params.jobId);
+    if (!jobId) throw new AppError(400, 'Job ID is invalid.');
+    const record = await dao.findCommentImportJobForUser(userId, jobId);
+    if (!record) throw new AppError(404, 'Background job was not found.');
+
+    res.status(200).json(
+      apiResponse({
+        message: 'Background job status loaded.',
+        data: {
+          videoId: record.videoId,
+          jobId,
+          status: record.status,
+          progress: record.progress ?? 0,
+          attempts: record.attempts ?? 0,
+          retryable: record.retryable ?? false,
+          failureCode: record.failureCode ?? null,
+          message: record.failureMessage ?? getFailureMessage(record.failureCode),
         },
       }),
     );
@@ -213,6 +250,42 @@ export const createCommentsController = ({
       );
     }
 
+    if (jobs) {
+      const jobId = `comment-import:${userId}:${videoId}:${lockId}`;
+      await dao.setCommentImportJob(userId, videoId, lockId, jobId, startedAt);
+      try {
+        await jobs.enqueueCommentImport(
+          { kind: 'comment-import', userId, videoId, lockId },
+          jobId,
+        );
+      } catch (error: unknown) {
+        await dao.failCommentImport(
+          userId,
+          videoId,
+          lockId,
+          'error',
+          'redis-unavailable',
+          new Date(now().getTime() + COMMENT_IMPORT_COOLDOWN_MS),
+        );
+        throw error;
+      }
+      res.status(202).json(
+        apiResponse({
+          message: 'Comments import queued.',
+          data: {
+            videoId,
+            jobId,
+            status: 'queued',
+            progress: 0,
+            isImporting: true,
+            retryable: true,
+            message: null,
+          },
+        }),
+      );
+      return;
+    }
+
     let comments;
     try {
       comments = await youtube.fetchVideoComments(videoId, channel.channel.id);
@@ -255,5 +328,5 @@ export const createCommentsController = ({
     );
   });
 
-  return { getStatus, listComments, importComments };
+  return { getStatus, getJob, listComments, importComments };
 };

@@ -73,7 +73,10 @@ export default function VideoDetailPage() {
     Boolean(video && videoId && userId);
   const commentStatusQuery = useGetVideoCommentStatusQuery(
     { userId, videoId: videoId ?? '' },
-    { skip: !shouldLoadComments },
+    {
+      skip: !shouldLoadComments,
+      pollingInterval: 2000,
+    },
   );
   const commentStatus = commentStatusQuery.data?.data;
   const hasFreshCommentData = Boolean(commentStatus?.fetchedAt) && !commentStatus?.stale;
@@ -191,8 +194,11 @@ export default function VideoDetailPage() {
     : null;
   const isImporting =
     (importResultBelongsToVideo && importResult.isLoading) || Boolean(commentStatus?.isImporting);
+  const canRetryComments = commentStatus?.status === 'error' && commentStatus.retryable;
   const importButtonLabel = isImporting
-    ? 'Importing comments…'
+    ? `Importing comments… ${commentStatus?.progress ? `${commentStatus.progress}%` : ''}`
+    : canRetryComments
+      ? 'Retry import'
     : commentStatus?.fetchedAt
       ? 'Re-import comments'
       : 'Import comments';
@@ -300,7 +306,7 @@ export default function VideoDetailPage() {
                     !videoId ||
                     !userId ||
                     isImporting ||
-                    isCoolingDown ||
+                    (isCoolingDown && !canRetryComments) ||
                     commentStatusQuery.isLoading
                   }
                 >
@@ -314,7 +320,9 @@ export default function VideoDetailPage() {
                 </p>
               )}
               {commentStatus?.isImporting && (
-                <p className="dashboard-comments-notice" role="status">Importing comments…</p>
+                <p className="dashboard-comments-notice" role="status">
+                  Importing comments… {commentStatus.progress}%{commentStatus.attempts > 0 ? ` · attempt ${commentStatus.attempts + 1}` : ''}
+                </p>
               )}
               {isCoolingDown && (
                 <p className="dashboard-comments-notice" role="status">

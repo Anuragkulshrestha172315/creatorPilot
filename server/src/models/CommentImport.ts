@@ -7,12 +7,21 @@ const commentImportSchema = new Schema<CommentImportStatusRecord>(
     videoId: { type: String, required: true },
     status: {
       type: String,
-      enum: ['importing', 'completed', 'disabled', 'error'],
+      enum: ['queued', 'running', 'importing', 'completed', 'disabled', 'error'],
       required: true,
     },
     failureCode: {
       type: String,
-      enum: ['comments-disabled', 'video-unavailable', 'upstream-error', 'interrupted'],
+      enum: [
+        'comments-disabled',
+        'video-unavailable',
+        'permission-denied',
+        'quota-exceeded',
+        'redis-unavailable',
+        'disconnected',
+        'upstream-error',
+        'interrupted',
+      ],
     },
     fetchedAt: { type: Date },
     lastAttemptAt: { type: Date, required: true },
@@ -20,11 +29,18 @@ const commentImportSchema = new Schema<CommentImportStatusRecord>(
     lockId: { type: String, select: false },
     lockUntil: { type: Date, select: false },
     cooldownUntil: { type: Date, select: false },
+    jobId: { type: String, select: false },
+    progress: { type: Number, min: 0, max: 100, default: 0 },
+    attempts: { type: Number, min: 0, default: 0 },
+    failureMessage: { type: String, select: false },
+    retryable: { type: Boolean, default: true, select: false },
   },
   { timestamps: true },
 );
 
 commentImportSchema.index({ userId: 1, videoId: 1 }, { unique: true });
+commentImportSchema.index({ userId: 1, jobId: 1 }, { unique: true, sparse: true });
+commentImportSchema.index({ updatedAt: 1 });
 
 export const CommentImportModel = model<CommentImportStatusRecord>(
   'CommentImport',

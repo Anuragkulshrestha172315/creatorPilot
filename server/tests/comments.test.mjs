@@ -119,6 +119,8 @@ const invoke = (handler, request) =>
 
 const ownedVideoDao = (overrides = {}) => ({
   acquireCommentImportLock: async () => ({ status: 'acquired' }),
+  setCommentImportJob: async () => {},
+  findCommentImportJobForUser: async () => null,
   failCommentImport: async () => {},
   findChannelForUser: async () => ({
     channel: { id: 'UC1234567890123456789012' },
@@ -226,4 +228,110 @@ test('comment listing scopes every DAO lookup to the authenticated user', async 
   assert.equal(result.statusCode, 200);
   assert.deepEqual(receivedUserIds, ['user-b', 'user-b', 'user-b', 'user-b']);
   assert.equal(result.body.data.pagination.total, 0);
+});
+
+test('duplicate comment imports enqueue only one active job', async () => {
+  let queued = 0;
+  const controller = createCommentsController({
+    dao: ownedVideoDao({
+      acquireCommentImportLock: async () => queued === 0
+        ? { status: 'acquired' }
+        : { status: 'busy', retryAfterSeconds: 30 },
+    }),
+    youtube: { fetchVideoComments: async () => [] },
+    jobs: { enqueueCommentImport: async () => { queued += 1; } },
+    now: () => new Date('2025-01-02T00:00:00Z'),
+  });
+
+  const first = await invoke(controller.importComments, {
+    authUser: { id: 'user-a' },
+    params: { videoId: 'video_0000001' },
+  });
+  const duplicate = await invoke(controller.importComments, {
+    authUser: { id: 'user-a' },
+    params: { videoId: 'video_0000001' },
+  });
+
+  assert.equal(first.statusCode, 202);
+  assert.equal(first.body.data.status, 'queued');
+  assert.equal(duplicate.error.statusCode, 429);
+  assert.equal(queued, 1);
+});
+
+test('failed comment job exposes retryable status and a retry queues a new job', async () => {
+  let queued = 0;
+  const controller = createCommentsController({
+    dao: ownedVideoDao({
+      acquireCommentImportLock: async () => ({ status: 'acquired' }),
+      findCommentImportJobForUser: async (userId, jobId) => ({
+        videoId: 'video_0000001',
+        status: 'error',
+        failureCode: 'upstream-error',
+        failureMessage: 'Comments could not be imported. Try again later.',
+        fetchedAt: null,
+        lastAttemptAt: new Date('2025-01-02T00:00:00Z'),
+        totalComments: 0,
+        jobId,
+        progress: 35,
+        attempts: 3,
+        retryable: true,
+      }),
+    }),
+    youtube: { fetchVideoComments: async () => [] },
+    jobs: { enqueueCommentImport: async () => { queued += 1; } },
+    now: () => new Date('2025-01-02T00:00:00Z'),
+  });
+
+  const job = await invoke(controller.getJob, {
+    authUser: { id: 'user-a' },
+    params: { jobId: 'comment-import:user-a:video_0000001:test-lock' },
+  });
+  await invoke(controller.importComments, {
+    authUser: { id: 'user-a' },
+    params: { videoId: 'video_0000001' },
+  });
+
+  assert.equal(job.statusCode, 200);
+  assert.equal(job.body.data.status, 'error');
+  assert.equal(job.body.data.retryable, true);
+  assert.equal(job.body.data.progress, 35);
+  assert.equal(queued, 1);
+});
+
+test('disconnect state is exposed safely and user A cannot read user B jobs', async () => {
+  const controller = createCommentsController({
+    dao: ownedVideoDao({
+      findCommentImportJobForUser: async (userId, jobId) =>
+        userId === 'user-a'
+          ? {
+              videoId: 'video_0000001',
+              status: 'error',
+              failureCode: 'disconnected',
+              failureMessage: 'The channel was disconnected or this video is no longer available.',
+              fetchedAt: null,
+              lastAttemptAt: new Date(),
+              totalComments: 0,
+              jobId,
+              progress: 10,
+              attempts: 1,
+              retryable: false,
+            }
+          : null,
+    }),
+    youtube: { fetchVideoComments: async () => [] },
+  });
+
+  const disconnected = await invoke(controller.getJob, {
+    authUser: { id: 'user-a' },
+    params: { jobId: 'job-a' },
+  });
+  const isolated = await invoke(controller.getJob, {
+    authUser: { id: 'user-b' },
+    params: { jobId: 'job-a' },
+  });
+
+  assert.equal(disconnected.statusCode, 200);
+  assert.equal(disconnected.body.data.failureCode, 'disconnected');
+  assert.equal(disconnected.body.data.retryable, false);
+  assert.equal(isolated.error.statusCode, 404);
 });
