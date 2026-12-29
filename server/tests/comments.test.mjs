@@ -119,6 +119,7 @@ const invoke = (handler, request) =>
 
 const ownedVideoDao = (overrides = {}) => ({
   acquireCommentImportLock: async () => ({ status: 'acquired' }),
+  recoverStaleCommentImportLock: async () => {},
   setCommentImportJob: async () => {},
   findCommentImportJobForUser: async () => null,
   failCommentImport: async () => {},
@@ -230,6 +231,58 @@ test('comment listing scopes every DAO lookup to the authenticated user', async 
   assert.equal(result.body.data.pagination.total, 0);
 });
 
+test('comment status reports the recovered error instead of a stale queued job', async () => {
+  const now = new Date('2025-01-02T00:00:00Z');
+  let recoverArgs;
+  let lookupCount = 0;
+  const controller = createCommentsController({
+    dao: ownedVideoDao({
+      recoverStaleCommentImportLock: async (...args) => { recoverArgs = args; },
+      findCommentImportForUser: async () => {
+        lookupCount += 1;
+        return lookupCount === 1
+          ? {
+              status: 'queued',
+              fetchedAt: null,
+              lastAttemptAt: new Date('2025-01-01T00:00:00Z'),
+              totalComments: 0,
+              jobId: 'old-job',
+              progress: 0,
+              attempts: 0,
+              lockUntil: new Date('2025-01-01T00:03:00Z'),
+            }
+          : {
+              status: 'error',
+              failureCode: 'interrupted',
+              failureMessage: 'The previous comments import did not finish. Try again.',
+              fetchedAt: null,
+              lastAttemptAt: new Date('2025-01-01T00:00:00Z'),
+              totalComments: 0,
+              jobId: 'old-job',
+              progress: 0,
+              attempts: 0,
+              retryable: true,
+            };
+      },
+    }),
+    youtube: { fetchVideoComments: async () => [] },
+    now: () => now,
+  });
+
+  const result = await invoke(controller.getStatus, {
+    authUser: { id: 'user-a' },
+    params: { videoId: 'video_0000001' },
+  });
+
+  assert.equal(lookupCount, 2);
+  assert.deepEqual(recoverArgs, ['user-a', 'video_0000001', now]);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.data.status, 'error');
+  assert.equal(result.body.data.isImporting, false);
+  assert.equal(result.body.data.retryable, true);
+  assert.equal(result.body.data.message, 'The previous comments import did not finish. Try again.');
+});
+
 test('duplicate comment imports enqueue only one active job', async () => {
   let queued = 0;
   const controller = createCommentsController({
@@ -258,6 +311,39 @@ test('duplicate comment imports enqueue only one active job', async () => {
   assert.equal(queued, 1);
 });
 
+test('failed background enqueue uses a BullMQ-safe job ID and starts no cooldown', async () => {
+  const startedAt = new Date('2025-01-02T00:00:00Z');
+  let recordedJobId;
+  let failureState;
+  const controller = createCommentsController({
+    dao: ownedVideoDao({
+      setCommentImportJob: async (_userId, _videoId, _lockId, jobId) => {
+        recordedJobId = jobId;
+      },
+      failCommentImport: async (...args) => { failureState = args; },
+    }),
+    youtube: { fetchVideoComments: async () => [] },
+    jobs: {
+      enqueueCommentImport: async () => {
+        throw new AppError(503, 'Background processing is unavailable. Please try again.');
+      },
+    },
+    now: () => startedAt,
+    createLockId: () => 'test-lock',
+  });
+
+  const result = await invoke(controller.importComments, {
+    authUser: { id: 'user-a' },
+    params: { videoId: 'video_0000001' },
+  });
+
+  assert.equal(result.error.statusCode, 503);
+  assert.equal(recordedJobId, 'comment-import-test-lock');
+  assert.equal(recordedJobId.includes(':'), false);
+  assert.equal(failureState[4], 'redis-unavailable');
+  assert.equal(failureState[5].getTime(), startedAt.getTime());
+});
+
 test('failed comment job exposes retryable status and a retry queues a new job', async () => {
   let queued = 0;
   const controller = createCommentsController({
@@ -284,7 +370,7 @@ test('failed comment job exposes retryable status and a retry queues a new job',
 
   const job = await invoke(controller.getJob, {
     authUser: { id: 'user-a' },
-    params: { jobId: 'comment-import:user-a:video_0000001:test-lock' },
+    params: { jobId: 'comment-import-test-lock' },
   });
   await invoke(controller.importComments, {
     authUser: { id: 'user-a' },

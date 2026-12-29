@@ -6,8 +6,15 @@ on:
 
 jobs:
   server:
-    name: Server typecheck and build
+    name: Server typecheck, build, and Redis tests
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      REDIS_TEST_URL: redis://127.0.0.1:6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

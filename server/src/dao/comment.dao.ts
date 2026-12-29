@@ -62,6 +62,45 @@ const commentImportClaimFilter = (userId: string, videoId: string, now: Date) =>
   ],
 });
 
+export const recoverStaleCommentImportLock = async (
+  userId: string,
+  videoId: string,
+  now: Date,
+): Promise<void> => {
+  const staleLease = {
+    userId,
+    videoId,
+    $or: [{ lockUntil: { $exists: false } }, { lockUntil: { $lte: now } }],
+  };
+  await CommentImportModel.updateOne(
+    {
+      ...staleLease,
+      status: 'running',
+      progress: { $gte: 100 },
+      fetchedAt: { $exists: true },
+    },
+    {
+      $set: { status: 'completed', progress: 100 },
+      $unset: { lockId: 1, lockUntil: 1, failureCode: 1, failureMessage: 1 },
+    },
+  ).exec();
+  await CommentImportModel.updateOne(
+    {
+      ...staleLease,
+      status: { $in: ['queued', 'running', 'importing'] },
+    },
+    {
+      $set: {
+        status: 'error',
+        failureCode: 'interrupted',
+        failureMessage: 'The previous comments import did not finish. Try again.',
+        retryable: true,
+      },
+      $unset: { lockId: 1, lockUntil: 1, cooldownUntil: 1 },
+    },
+  ).exec();
+};
+
 export const acquireCommentImportLock = async (
   userId: string,
   videoId: string,
@@ -69,11 +108,12 @@ export const acquireCommentImportLock = async (
   lockUntil: Date,
   now: Date,
 ): Promise<CommentImportLockResult> => {
+  await recoverStaleCommentImportLock(userId, videoId, now);
   const claim = await CommentImportModel.findOneAndUpdate(
     commentImportClaimFilter(userId, videoId, now),
     {
       $set: { status: 'importing', lockId, lockUntil, lastAttemptAt: now },
-      $unset: { failureCode: 1 },
+      $unset: { failureCode: 1, failureMessage: 1 },
     },
     { new: true, upsert: false },
   )
@@ -106,7 +146,7 @@ export const acquireCommentImportLock = async (
       commentImportClaimFilter(userId, videoId, now),
       {
         $set: { status: 'importing', lockId, lockUntil, lastAttemptAt: now },
-        $unset: { failureCode: 1 },
+        $unset: { failureCode: 1, failureMessage: 1 },
       },
       { new: true },
     )
@@ -232,6 +272,7 @@ export const saveImportedComments = async (
             fetchedAt,
             lastAttemptAt: fetchedAt,
             totalComments: comments.length,
+            progress: 100,
             cooldownUntil,
           },
           $unset: { failureCode: 1, lockId: 1, lockUntil: 1 },

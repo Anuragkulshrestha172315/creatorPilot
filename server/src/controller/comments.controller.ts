@@ -25,6 +25,7 @@ type CommentsDao = Pick<
     | 'findCommentImportForUser'
     | 'findCommentImportJobForUser'
     | 'listCommentsForVideo'
+    | 'recoverStaleCommentImportLock'
     | 'saveImportedComments'
     | 'setCommentImportJob'
   >;
@@ -84,7 +85,7 @@ const getFailureMessage = (failureCode: CommentImportFailureCode | undefined): s
   if (failureCode === 'interrupted') return 'The previous comments import did not finish. Try again.';
   if (failureCode === 'permission-denied') return 'YouTube denied permission to import comments.';
   if (failureCode === 'quota-exceeded') return 'YouTube data quota is currently unavailable. Try again later.';
-  if (failureCode === 'redis-unavailable') return 'Background processing is unavailable because Redis is down.';
+  if (failureCode === 'redis-unavailable') return 'Background processing is unavailable. Please try again.';
   if (failureCode === 'disconnected') return 'The channel was disconnected or this video is no longer available.';
   if (failureCode === 'upstream-error') return 'Comments could not be imported. Try again later.';
   return null;
@@ -116,14 +117,18 @@ export const createCommentsController = ({
     if (!videoId) throw new AppError(400, 'Video ID is invalid.');
     await getOwnedVideo(userId, videoId);
 
-    const record = await dao.findCommentImportForUser(userId, videoId);
     const currentTime = now();
-    const isImportLockExpired =
-      record?.status === 'importing' &&
-      record.lockUntil !== undefined &&
-      record.lockUntil.getTime() <= currentTime.getTime();
-    const status = isImportLockExpired ? 'error' : record?.status ?? 'not-imported';
-    const failureCode = isImportLockExpired ? 'interrupted' : record?.failureCode;
+    let record = await dao.findCommentImportForUser(userId, videoId);
+    if (
+      record &&
+      ['queued', 'running', 'importing'].includes(record.status) &&
+      (!record.lockUntil || record.lockUntil.getTime() <= currentTime.getTime())
+    ) {
+      await dao.recoverStaleCommentImportLock(userId, videoId, currentTime);
+      record = await dao.findCommentImportForUser(userId, videoId);
+    }
+    const status = record?.status ?? 'not-imported';
+    const failureCode = record?.failureCode;
     const stale =
       record?.fetchedAt !== null &&
       record?.fetchedAt !== undefined &&
@@ -251,7 +256,7 @@ export const createCommentsController = ({
     }
 
     if (jobs) {
-      const jobId = `comment-import:${userId}:${videoId}:${lockId}`;
+      const jobId = `comment-import-${lockId}`;
       await dao.setCommentImportJob(userId, videoId, lockId, jobId, startedAt);
       try {
         await jobs.enqueueCommentImport(
@@ -265,7 +270,7 @@ export const createCommentsController = ({
           lockId,
           'error',
           'redis-unavailable',
-          new Date(now().getTime() + COMMENT_IMPORT_COOLDOWN_MS),
+          now(),
         );
         throw error;
       }

@@ -334,7 +334,7 @@ export default function VideoDetailPage() {
                   {importError ?? statusError ?? commentsError}
                 </p>
               )}
-              {commentStatus?.message && (
+              {commentStatus?.message && commentStatus.message !== importError && (
                 <p
                   className={commentStatus.status === 'disabled' ? 'dashboard-comments-notice' : 'dashboard-comments-error'}
                   role={commentStatus.status === 'disabled' ? 'status' : 'alert'}

@@ -45,8 +45,10 @@ export const createBackgroundJobs = ({
   redisUrl,
   dao,
   youtube,
+  queueName = QUEUE_NAME,
 }: {
   redisUrl: string;
+  queueName?: string;
   dao: Pick<
     typeof channelDao,
     'findChannelForUser' | 'findVideoForUser'
@@ -57,12 +59,19 @@ export const createBackgroundJobs = ({
     >;
   youtube: Pick<YouTubeService, 'fetchVideoComments'>;
 }): BackgroundJobManager => {
-  const connection = { url: redisUrl, maxRetriesPerRequest: null };
-  const queue = new Queue<CommentImportJobData>(QUEUE_NAME, { connection });
-  queue.on('error', (error) => console.error('Background job queue unavailable:', error.message));
+  const queue = new Queue<CommentImportJobData>(queueName, {
+    connection: { url: redisUrl },
+  });
+  let backgroundErrorLogged = false;
+  const logBackgroundErrorOnce = (error: Error) => {
+    if (backgroundErrorLogged) return;
+    backgroundErrorLogged = true;
+    console.error('Background job error:', error);
+  };
+  queue.on('error', logBackgroundErrorOnce);
 
   const worker = new Worker<CommentImportJobData>(
-    QUEUE_NAME,
+    queueName,
     async (job) => {
       const data = job.data;
       if (data.kind !== 'comment-import') {
@@ -125,17 +134,19 @@ export const createBackgroundJobs = ({
         new Date(),
         new Date(Date.now() + 60_000),
       );
-      await dao.setCommentImportProgress(data.userId, data.videoId, job.id ?? '', 100, 'running', job.attemptsStarted);
       return { imported: comments.length };
     },
     {
-      connection,
+      connection: { url: redisUrl, maxRetriesPerRequest: null },
       concurrency: 3,
       lockDuration: 120_000,
     },
   );
 
-  worker.on('error', (error) => console.error('Background worker unavailable:', error.message));
+  worker.on('error', logBackgroundErrorOnce);
+  worker.on('ready', () => {
+    backgroundErrorLogged = false;
+  });
   worker.on('failed', async (job, error) => {
     if (!job) return;
     const data = job.data;
@@ -168,7 +179,8 @@ export const createBackgroundJobs = ({
           removeOnFail: { count: 1000, age: 7 * 24 * 60 * 60 },
         });
       } catch (error: unknown) {
-        throw new AppError(503, 'Background processing is unavailable because Redis is down.');
+        logBackgroundErrorOnce(error instanceof Error ? error : new Error(String(error)));
+        throw new AppError(503, 'Background processing is unavailable. Please try again.');
       }
     },
     async close() {
