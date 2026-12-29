@@ -35,11 +35,18 @@ const commentImportSchema = new Schema<CommentImportStatusRecord>(
     failureMessage: { type: String, select: false },
     retryable: { type: Boolean, default: true, select: false },
   },
-  { timestamps: true },
+  { timestamps: true, autoIndex: false },
 );
 
 commentImportSchema.index({ userId: 1, videoId: 1 }, { unique: true });
-commentImportSchema.index({ userId: 1, jobId: 1 }, { unique: true, sparse: true });
+commentImportSchema.index(
+  { userId: 1, jobId: 1 },
+  {
+    name: 'userId_jobId_partial',
+    unique: true,
+    partialFilterExpression: { jobId: { $type: 'string' } },
+  },
+);
 commentImportSchema.index({ updatedAt: 1 });
 
 export const CommentImportModel = model<CommentImportStatusRecord>(

@@ -19,7 +19,7 @@ YouTube OAuth is used only for the Day 6B own-channel caption import; it is not 
 ### Completed
 
 - Server and client setup, scripts, strict TypeScript configuration, and lockfiles.
-- MongoDB connection is awaited before the API starts listening.
+- MongoDB connection and CommentImport index migration are awaited before the API starts listening.
 - `GET /api/v1/health`, common success/error response formats, and 404/error middleware.
 - Client home page, React Router, Tailwind, API client, and configurable Vite `/api` proxy.
 - Phase A email/password authentication: email verification, login, refresh rotation, logout, profile, forgot-password, and reset-password routes; no registration session is issued before verification.
@@ -106,6 +106,10 @@ Stale comment lock fix verification (2026-12-29):
 - Server: Redis-backed `npm test` passed (47 tests) and `npm run build`.
 - Client: `npm run build` passed.
 
+Comment import index fix verification (2026-12-29):
+
+- Server: `npm test` passed (51 tests) and `npm run build`.
+
 ### Pending
 
 - YouTube OAuth is not included in the public-data channel integration.
@@ -189,6 +193,7 @@ Both `package-lock.json` files and the remaining project configuration files are
 - Channel and video persistence is scoped to the authenticated user. Refresh fetches complete before transactional replacement, so failed fetches preserve stored data. Refresh locks and per-user rate limits prevent concurrent/excess requests; data older than 30 days is not served.
 - Comment import uses `commentThreads.list` only, with the API key in `X-goog-api-key`, up to five 100-thread pages, and no YouTube calls during comment search/listing. Comment records and import status are user/video scoped; atomic locks and cooldowns prevent overlapping or excessive imports. Successful imports replace stored threads transactionally, while failures retain the previous fetched comments.
 - Comment import jobs use BullMQ over Redis with ioredis. Queue and worker connections accept the configured Redis URL (including the Compose `redis` hostname); the worker uses `maxRetriesPerRequest: null`. Job IDs avoid BullMQ's reserved colon delimiter. Enqueue failures log the underlying error once and release the import lock without starting a cooldown; client-visible failure messages are deduplicated. Locks are user/video scoped and stale queued/running/importing records are atomically recovered during status reads or new import attempts; legacy records showing `running` at 100% with fetched comments are recognized as completed. Successful imports persist completion and 100% progress together, without a trailing status update that could revert them. A request returns a protected job ID instead of running YouTube fetches synchronously. The worker validates channel/video ownership, reports queued/running/progress/completed/failed state, retries transient failures up to three attempts with exponential backoff, and times out safely. Quota and permission failures are terminal; disconnect removes the owner’s ability to complete or see an in-flight job. Redis failures return a clear 503 while the API and worker can remain running. Finished jobs are retained briefly and pruned automatically.
+- Comment import indexes are created explicitly after MongoDB connects, before the API starts listening. Startup drops the old `userId_1_jobId_1` index when present, then creates the schema indexes including the unique `userId_jobId_partial` index with a string-type partial filter.
 - Transcripts are embedded in user-scoped video records, with one transcript per video and `source: 'manual'` for current saves (`youtube` remains available for future imports). Refresh marks the current latest 50 and removes old videos only when they have no transcript; older transcript-bearing videos remain accessible by their video URL but do not appear in the latest list. Disconnect deletes their video records and transcripts together.
 - Transcript content is accepted only as plain text with `text` or `srt` format, capped at 200,000 characters, and checked for binary control content. Only the transcript PUT route gets the larger JSON body limit; the app-wide body limit remains 16 KB. Transcript endpoints use authentication, channel/video ownership checks, and a per-user/per-video rate limit.
 - YouTube caption authorization uses a server-side OAuth authorization-code exchange and a signed, five-minute state JWT bound to the authenticated user. It requests only `youtube.force-ssl`; `channels.list(mine=true)` must include the connected channel before a refresh token is stored. Refresh tokens use AES-256-GCM with a random IV and an environment-provided 32-byte key; encrypted values are user-scoped and excluded from normal queries. Access tokens are never persisted or returned. The callback redirects only to the configured client origin; OAuth errors are represented by safe status codes in the Settings URL. Caption tracks/downloads use the authorized access token on demand, preferring non-ASR tracks, then save cleaned content with `source: 'youtube'`.

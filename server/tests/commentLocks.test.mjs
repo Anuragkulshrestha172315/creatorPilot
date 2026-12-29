@@ -13,6 +13,7 @@ const installCommentImportStore = (initialStates = []) => {
   const recoverySnapshots = [];
   const originals = {
     create: CommentImportModel.create,
+    findOne: CommentImportModel.findOne,
     findOneAndUpdate: CommentImportModel.findOneAndUpdate,
     updateOne: CommentImportModel.updateOne,
   };
@@ -81,6 +82,7 @@ const installCommentImportStore = (initialStates = []) => {
     recoverySnapshots,
     restore() {
       CommentImportModel.create = originals.create;
+      CommentImportModel.findOne = originals.findOne;
       CommentImportModel.findOneAndUpdate = originals.findOneAndUpdate;
       CommentImportModel.updateOne = originals.updateOne;
     },
@@ -179,6 +181,39 @@ test('legacy completed imports with a stale running marker recover as completed'
     assert.equal(store.recoverySnapshots[0].status, 'completed');
     assert.equal(store.recoverySnapshots[0].totalComments, 12);
     assert.equal(store.states.get(`${userId}:video-a`).lockId, 'replacement-lock');
+  } finally {
+    store.restore();
+  }
+});
+
+test('duplicate-key errors without a user/video import record are rethrown', async () => {
+  const store = installCommentImportStore();
+  const duplicateError = Object.assign(new Error('Duplicate job ID.'), { code: 11000 });
+  CommentImportModel.create = async () => { throw duplicateError; };
+  CommentImportModel.findOneAndUpdate = () => ({
+    select() {
+      return this;
+    },
+    exec: async () => null,
+  });
+  CommentImportModel.findOne = () => ({
+    select() {
+      return this;
+    },
+    exec: async () => null,
+  });
+
+  try {
+    await assert.rejects(
+      acquireCommentImportLock(
+        userId,
+        'video-a',
+        'new-lock',
+        new Date('2025-01-02T00:03:00Z'),
+        new Date('2025-01-02T00:00:00Z'),
+      ),
+      (error) => error === duplicateError,
+    );
   } finally {
     store.restore();
   }

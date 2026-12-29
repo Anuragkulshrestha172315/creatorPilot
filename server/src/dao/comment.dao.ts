@@ -154,7 +154,9 @@ export const acquireCommentImportLock = async (
       .exec();
     if (retriedClaim) return { status: 'acquired' };
 
-    return getLockStatus(await findImportState(userId, videoId), now);
+    const state = await findImportState(userId, videoId);
+    if (!state) throw error;
+    return getLockStatus(state, now);
   }
 };
 
