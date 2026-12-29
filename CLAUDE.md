@@ -110,13 +110,19 @@ Comment import index fix verification (2026-12-29):
 
 - Server: `npm test` passed (51 tests) and `npm run build`.
 
+### Completed and tested (2026-12-29)
+
+- Day 6 transcript input.
+- Day 6B: YouTube OAuth connect and caption import on own channel.
+- Day 7: background comment import.
+
 ### Pending
 
-- YouTube OAuth is not included in the public-data channel integration.
-- Google sign-in is postponed until after Day 15.
-- Manual UI tests pending: paste/save/view/replace/delete; `.txt` and `.srt` upload and cleanup; validation and loading/success/error states; mobile layout; transcript badge and preservation after a video leaves the latest 50; disconnect transcript cascade.
-- Manual UI tests pending: authorize and cancel OAuth; authorized-account ownership mismatch; connect/disconnect and channel-disconnect revocation; import manual and ASR-only captions; no captions, permission denial, download refusal, quota exhaustion, and expired/revoked access; replacement confirmation; mobile layout. Browser testing was not run.
-- Manual UI tests pending: queued/running/progress states across refresh, retry after transient failure, terminal quota/permission/disabled states, Redis-down import error, and disconnect during a running import.
+- Real email delivery (SMTP).
+- Google sign-in (postponed until after Day 15).
+- Small UI fixes: top bar transparency, duplicate Settings message, comment loading skeleton.
+- Not yet tested: mobile layout and error cases.
+- Day 8 onwards: audience insights and the remaining roadmap.
 
 ## Tech stack
 
