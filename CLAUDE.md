@@ -14,6 +14,16 @@ This file is the maintained project history and current-state reference.
 
 The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
+### Studio comparisons, recording and Render preparation
+
+- GET /api/v1/explore/videos?q= supports rate-limited video keyword search with batched video details. The default feed remains shuffled. Added duration filtering, comment sorting, up to three videos in a session comparison, improved mobile controls and separate profile and channel avatar styling.
+- Added draft search, estimated reading time, clipboard and text export, and a teleprompter with speed, font and mirror controls. Chrome checks used live public search plus synthetic account and writing data.
+- Root Dockerfile serves the built client and API on one origin with SERVE_STUDIO. The separate Dockerfiles still support the local stack. render.yaml targets render-studio with manual deploys. Blueprint schema validated locally. No hosted deployment verified. Render account access, dedicated secrets, the Google origin and real provider checks remain outstanding.
+
+### 2026-12-31 · Google sign-in blocked
+
+- Live Chrome checks showed HTTP 200 on /api/v1/auth/google and the GIS script, then HTTP 403 on /gsi/button with an unauthorized origin error on localhost ports 5174 and 5173. A loaded iframe alone does not verify login. Keep the API origin restriction. See README for the pending Google Cloud change. Retest the actual button, popup and session after registration.
+
 ### 2026-12-31 · Video discovery and private accounts
 
 - Removed dashboard routes, preview fixtures, unused API bindings and legacy UI. Reused the editor and account controls in the studio. Guests see Discover and Scripts. Private routes preserve the owner report context through the route guard.
@@ -28,7 +38,7 @@ The working branch is `feature/channel-explorer`. The user pivoted to a public c
 - /scripts handles original topics and /scripts/:id reuses the editor. Authenticated users can run AI reviews on a page of up to 100 comments plus title and description, or draft a follow-up directly from server-validated comment IDs. No footage analysis. Editing, style, revisions and feedback remain in Scripts.
 - Public API under /api/v1/explore includes GET /videos, /channels?q=, /channels/:id, /channels/:id/videos, /videos/:id and /videos/:id/comments. The last two list endpoints support YouTube page tokens. POST /videos/:id/review and POST /scripts require authentication and use writing jobs. Public API responses have a bounded 10-minute server cache. Private reports go directly to Google from the browser.
 - The separate creatorPilott stack on 5173 was stopped. Use the studio Compose command in README.md at http://localhost:5174 with Redis on 6380.
-- Verified live discovery, handle lookup, uploads pagination, top videos, public video details and comments, Google button rendering, desktop and mobile layout. Mocked account, subscription and analytics responses covered the private views. Mocked writing outputs covered both script paths, citations, isolation and persistence. Real Google consent, paid Gemini calls and deployment remain unverified. See RELEASE.md for launch dependencies.
+- Verified live discovery, handle lookup, uploads pagination, top videos, public video details and comments, Google iframe creation, desktop and mobile layout. Mocked account, subscription and analytics responses covered the private views. Mocked writing outputs covered both script paths, citations, isolation and persistence. Real Google consent, paid Gemini calls and deployment remain unverified. See RELEASE.md for launch dependencies.
 
 ## Earlier implementation history
 

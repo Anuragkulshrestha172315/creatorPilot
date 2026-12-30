@@ -1,3 +1,4 @@
+import { Prompter } from './Prompter';
 import { useState, useEffect } from 'react';
 import { Evidence, useStudio, type Source } from '../services/studioApi';
 type Profile = {
@@ -17,7 +18,14 @@ export function Style() {
       <article>
         <label>
           Paste a writing sample
-          <textarea rows={4} maxLength={10000} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea
+            rows={4}
+            maxLength={10000}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+            }}
+          />
         </label>
         {data?.videos.map((v) => (
           <label key={v.videoId}>
@@ -97,7 +105,17 @@ export function Editor({ id }: { id: string }) {
       document.removeEventListener('click', guard, true);
     };
   }, [dirty]);
+  const [copy, setCopy] = useState('');
   if (!data) return status;
+  const content = text ?? data.content;
+  const words = content.trim().split(/\s+/u).filter(Boolean).length;
+  function download() {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+    link.download = 'creatorpilot-' + id + '.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  }
   return (
     <article>
       <h2>{data.title}</h2>
@@ -112,12 +130,38 @@ export function Editor({ id }: { id: string }) {
         <textarea
           rows={18}
           maxLength={20000}
-          value={text ?? data.content}
-          onChange={(e) => setText(e.target.value)}
+          value={content}
+          onChange={(e) => {
+            setText(e.target.value);
+            setCopy('');
+          }}
         />
       </label>
+      <Prompter content={content} />
+      <div className="xp-words">
+        {words} words · About {Math.ceil(words / 140)} min at 140 words/min
+      </div>
       <button
-        disabled={busy || !text?.trim()}
+        className="quiet"
+        disabled={!words}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(content);
+            setCopy('Copied.');
+          } catch {
+            setCopy('Select the draft to copy manually.');
+          }
+        }}
+      >
+        Copy text
+      </button>
+      <button className="quiet" disabled={!words} onClick={download}>
+        Download .txt
+      </button>
+      <span role="status">{copy}</span>
+      <div />
+      <button
+        disabled={busy || !dirty || !text?.trim()}
         onClick={async () => {
           if (await act(path, 'PATCH', { content: text })) setText(undefined);
         }}

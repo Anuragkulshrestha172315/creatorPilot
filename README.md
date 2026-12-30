@@ -4,6 +4,18 @@ Open Discover to browse random popular YouTube videos and channels or search by 
 
 Sign in with Google or email, then use My YouTube to request read-only permission for your channels, subscriptions, public subscribers and historical analytics. Reports for your own videos appear while this session is active. Private subscriptions cannot be listed. Public growth charts show observations collected on distinct days over the last 30 days.
 
+## Research and recording
+
+Use Videos to search by topic and Channels to search by creator. A handle or video link goes directly to its matching view. Filter by duration and sort the current results by views, date or comment count. Compare up to three public videos across channels during your visit. The selection clears on reload, account changes or leaving the studio. The draft editor supports text export, copy, word count, a reading time estimate and an adjustable teleprompter.
+
+## Render preview
+
+[Create the Render Blueprint](https://render.com/deploy?repo=https://github.com/Anuragkulshrestha172315/creatorPilot/tree/render-studio) from the deployment branch. Authorize repository access if prompted. The Blueprint uses a single Docker web service and internal Key Value in Singapore. Review the plan and limits before applying. Free services can sleep and the free queue is ephemeral. Use durable infrastructure before relying on background jobs.
+
+- In Render supply a dedicated MongoDB replica set URI with database name and network access for the service, a Google Web client ID, YouTube Data API and Gemini keys, and SMTP connection details with a verified sender. Keep secrets out of Git. Choose a mail provider supporting STARTTLS on 2525 because [free web services restrict common SMTP ports](https://render.com/docs/free).
+- Render generates session secrets and connects the queue. The app uses RENDER_EXTERNAL_URL unless CLIENT_URL overrides it for a custom domain. Register the exact HTTPS origin in Google Auth Platform and enable YouTube Data and Analytics. Verify /api/v1/ready, /login, /profile, email delivery, sign-in, search and script generation before inviting testers.
+- The default per-account allowances are five attempts daily, fifty monthly and five chat attempts daily. Review limits, provider costs, proxy configuration and [launch gates](RELEASE.md). Auto-deploy is off. Run `bash scripts/container-smoke.sh render` to test the combined image with disposable data.
+
 ## Development
 
 Use Node 22, MongoDB with transactions (replica set or Atlas), and Redis 7. Install dependencies with `npm ci` in each app directory. Configure the server using the variable names in `server/.env.example`. Keep actual values private. Run `npm run dev` in each directory or use the development Compose file. The client at http://localhost:5173 proxies API requests to port 5000. Use a test SMTP inbox for verification and password reset. The server never prints sign-in links.
@@ -13,6 +25,12 @@ The API uses one worker for imports and insights and another for writing. Reserv
 ## Local studio
 
 The alternate Compose configuration for this workspace uses http://localhost:5174 and loopback-only API and Redis ports 5001 and 6380. Start it with `docker compose -p creatorpilot-studio -f docker-compose.yml -f compose.studio.yml up -d --build` using Compose 2.24.4 or newer. Register the actual browser origin with the Google Web client. Enable YouTube Data API v3 and YouTube Analytics API. The public discovery pool defaults to India and can be changed with YOUTUBE_DISCOVERY_REGION.
+
+## Local Google sign-in
+
+In Google Auth Platform → Clients, edit the Web application client matching the public client ID served by /api/v1/auth/google. The server prefers GOOGLE_SIGN_IN_CLIENT_ID and falls back to GOOGLE_CLIENT_ID. Under Authorized JavaScript origins, keep existing entries and add both `http://localhost` and `http://localhost:5174` for the studio. Use the exact browser origin without a path. See [Google setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+
+Reload /login and check that the Google button opens the account chooser. A 403 on /gsi/button with an origin error means Google has rejected the browser origin before a credential reaches the API. After signing in, check /profile and refresh to confirm session persistence.
 
 ## Verification
 

@@ -71,6 +71,7 @@ export function Composer({ videoId, page, ids }: { videoId?: string; page?: stri
 }
 export default function Writing() {
   const { id } = useParams();
+  const [query, filter] = useState('');
   const user = useAppSelector((s) => s.auth.user);
   const { data, status } = useStudio<Draft[]>(user ? 'scripts' : '');
   return (
@@ -111,12 +112,28 @@ export default function Writing() {
           <h2>Draft library</h2>
           {user ? status : <p>Sign in to save, edit and review scripts.</p>}
           {data && !data.length && <p>Generated scripts will appear here.</p>}
-          {data?.map((d) => (
-            <Link className="xp-draft" key={d._id} to={'/scripts/' + d._id}>
-              {d.title}
-              <small>{date(d.updatedAt)}</small>
-            </Link>
-          ))}
+          {data && data.length > 0 && (
+            <input
+              type="search"
+              className="xp-input"
+              aria-label="Search drafts"
+              placeholder="Search drafts"
+              value={query}
+              onChange={(e) => filter(e.target.value)}
+            />
+          )}
+          {data
+            ?.filter((d) => d.title.toLowerCase().includes(query.trim().toLowerCase()))
+            .map((d) => (
+              <Link
+                className={d._id === id ? 'xp-draft active' : 'xp-draft'}
+                key={d._id}
+                to={'/scripts/' + d._id}
+              >
+                {d.title}
+                <small>{date(d.updatedAt)}</small>
+              </Link>
+            ))}
         </aside>
       </div>
     </>

@@ -95,7 +95,14 @@ export function createExplorer(apiKey: string | null, fetchImpl = fetch) {
       regionCode,
       maxResults: '50',
     });
-  async function feed() {
+  async function feed(q = '') {
+    if (q) {
+      const data = await read('search', { part: 'id', type: 'video', q, maxResults: '50', regionCode });
+      const ids = getItems(data)
+        .map((row) => getString(child(row, 'id').videoId))
+        .filter((id): id is string => !!id && videoPattern.test(id));
+      return (await videos([...new Set(ids)])).filter((v) => v != null);
+    }
     return getItems(await popular())
       .map((row) => mapVideo(row, '', ''))
       .filter((v) => v != null);

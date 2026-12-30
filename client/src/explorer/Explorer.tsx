@@ -1,3 +1,4 @@
+import { Comparison, CompareButton } from './Compare';
 import { VideoCard } from './ChannelPage';
 import Brand from '../components/Brand';
 import { useEffect, useState } from 'react';
@@ -46,16 +47,21 @@ export function Explorer() {
           </nav>
           {user ? (
             <Link className="xp-btn" to="/profile">
-              <span aria-hidden="true" className="xp-avatar">{Array.from(user.name)[0]}</span> Profile
+              <span aria-hidden="true" className="xp-initial">
+                {Array.from(user.name)[0]}
+              </span>{' '}
+              Profile
             </Link>
           ) : (
             <Login />
           )}
         </div>
       </header>
-      <main className="xp-shell" key={pathname}>
-        <Outlet context={{ ...session, update }} />
-      </main>
+      <Comparison key={user?.id}>
+        <main className="xp-shell" key={pathname}>
+          <Outlet context={{ ...session, update }} />
+        </main>
+      </Comparison>
       <footer className="xp-shell xp-row">
         <span>CreatorPilot · Data from YouTube</span>
         <div>
@@ -79,16 +85,32 @@ export function Discover() {
   const [input, setInput] = useState(q);
   useEffect(() => setInput(q), [q]);
   const navigate = useNavigate();
-  const channels = !!q || params.get('tab') === 'channels';
+  const direct = /^(?:@|UC[\w-]{22}$|(?:https?:\/\/)?(?:www\.)?youtube\.com\/)/i.test(q);
+  const channels = direct || params.get('tab') === 'channels';
+  const [length, setLength] = useState('any');
   const channelResult = explorer.useDiscoveryQuery(q, { skip: !channels });
-  const feed = explorer.useFeedQuery(undefined, { skip: channels });
+  const feed = explorer.useFeedQuery(q, { skip: channels });
   const result = channels ? channelResult : feed;
   const [sort, setSort] = useState('random');
   const [order, shuffle] = useState(() => shuffled(Array.from({ length: 50 }, (_, i) => i)));
   const [limit, more] = useState(9);
   const rows = channelResult.currentData?.data ?? [];
   const cards = q ? rows : order.flatMap((i) => rows[i] ?? []);
-  const videos = order.flatMap((i) => feed.currentData?.data[i] ?? []);
+  const found = feed.currentData?.data ?? [];
+  const videos = (q && sort === 'random' ? [...found] : order.flatMap((i) => found[i] ?? [])).filter((v) => {
+    const seconds = v.contentDetails.durationSeconds;
+    return (
+      length === 'any' ||
+      (!!seconds &&
+        (length === 'short'
+          ? seconds < 240
+          : length === 'medium'
+            ? seconds >= 240 && seconds < 1200
+            : seconds >= 1200))
+    );
+  });
+  if (sort === 'comments')
+    videos.sort((a, b) => (b.statistics.commentCount ?? -1) - (a.statistics.commentCount ?? -1));
   if (sort === 'views') videos.sort((a, b) => (b.statistics.viewCount ?? 0) - (a.statistics.viewCount ?? 0));
   if (sort === 'latest') videos.sort((a, b) => b.snippet.publishedAt.localeCompare(a.snippet.publishedAt));
   const total = channels ? cards.length : videos.length;
@@ -97,7 +119,7 @@ export function Discover() {
       <div className="xp-intro">
         <div>
           <h1>Discover</h1>
-          <p>Explore popular videos, their creators and what viewers want next.</p>
+          <p>Find videos, compare results and plan your next script.</p>
         </div>
         <form
           className="xp-search"
@@ -112,7 +134,9 @@ export function Discover() {
               return;
             }
             more(9);
-            setParams(value ? { q: value } : {});
+            setSort('random');
+            setLength('any');
+            setParams(value ? { q: value, ...(channels && !direct ? { tab: 'channels' } : {}) } : {});
           }}
         >
           <Icon name="search" />
@@ -122,53 +146,71 @@ export function Discover() {
             type="search"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Channel, @handle or YouTube link"
+            placeholder={channels ? 'Channel, @handle or YouTube link' : 'Video topic, @handle or link'}
           />
           <button aria-label="Search">
             <Icon name="arrow" />
           </button>
         </form>
       </div>
-      <div className="xp-row xp-section">
-        <h2>
-          {q ? (
-            'Results for “' + q + '”'
-          ) : (
-            <span className="xp-tabs">
-              {['Videos', 'Channels'].map((t, i) => (
-                <button
-                  key={t}
-                  aria-pressed={channels === !!i}
-                  onClick={() => {
-                    more(9);
-                    setParams(i ? { tab: 'channels' } : {});
-                  }}
-                >
-                  {t}
-                </button>
-              ))}
-            </span>
-          )}
-        </h2>
-        {q ? (
+      {q && (
+        <div className="xp-row xp-results">
+          <h2>Results for “{q}”</h2>
           <button
-            className="xp-btn"
+            className="xp-back"
             onClick={() => {
-              setInput('');
               setParams({});
+              setInput('');
+              setLength('any');
+              setSort('random');
             }}
           >
             Clear search
           </button>
-        ) : (
-          <div className="xp-tools">
-            {!channels && (
+        </div>
+      )}
+      <div className="xp-row xp-section xp-filters">
+        {!direct && (
+          <div className="xp-tabs">
+            {['Videos', 'Channels'].map((t, i) => (
+              <button
+                key={t}
+                aria-pressed={channels === !!i}
+                onClick={() => {
+                  more(9);
+                  setParams({ ...(q ? { q } : {}), ...(i ? { tab: 'channels' } : {}) });
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="xp-tools">
+          {!channels && (
+            <>
+              <select
+                aria-label="Duration"
+                value={length}
+                onChange={(e) => {
+                  setLength(e.target.value);
+                  more(9);
+                }}
+              >
+                <option value="any">Any length</option>
+                <option value="short">Under 4 min</option>
+                <option value="medium">4–20 min</option>
+                <option value="long">20+ min</option>
+              </select>
               <select aria-label="Sort videos" value={sort} onChange={(e) => setSort(e.target.value)}>
-                <option value="random">Random</option>
+                <option value="random">{q ? 'Relevance' : 'Random'}</option>
                 <option value="views">Most viewed</option>
+                <option value="comments">Most discussed</option>
                 <option value="latest">Newest</option>
               </select>
-            )}
+            </>
+          )}
+          {!q && (
             <button
               className="xp-btn"
               disabled={total < 2}
@@ -181,8 +223,8 @@ export function Discover() {
               <Icon name="shuffle" />
               Shuffle
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       {result.error ? (
         <Status error={result.error} retry={result.refetch} />
@@ -199,14 +241,24 @@ export function Discover() {
             : videos.slice(0, limit).map((v) => (
                 <article className="xp-feed" key={v.id}>
                   <VideoCard video={v} />
-                  <Link className="xp-by" to={'/channel/' + v.snippet.channelId}>
-                    {v.snippet.channelTitle} <Icon name="up" />
-                  </Link>
+                  <div className="xp-meta">
+                    <Link className="xp-by" to={'/channel/' + v.snippet.channelId}>
+                      {v.snippet.channelTitle} <Icon name="up" />
+                    </Link>
+                    <CompareButton video={v} />
+                  </div>
                 </article>
               ))}
         </div>
       ) : (
-        <p className="xp-note">No results found. Try a YouTube @handle.</p>
+        <p className="xp-note">
+          No results found.{' '}
+          {length !== 'any' && !channels ? (
+            <button onClick={() => setLength('any')}>Reset duration</button>
+          ) : (
+            'Try another search.'
+          )}
+        </p>
       )}
       {total > limit && (
         <button className="xp-btn xp-more" onClick={() => more(limit + 9)}>

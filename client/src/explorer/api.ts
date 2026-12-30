@@ -27,7 +27,7 @@ type Data<T> = { data: T };
 const enc = encodeURIComponent;
 export const explorer = channelApi.injectEndpoints({
   endpoints: (build) => ({
-    feed: build.query<Data<Video[]>, void>({ query: () => 'explore/videos' }),
+    feed: build.query<Data<Video[]>, string>({ query: (q) => 'explore/videos?q=' + enc(q) }),
     discovery: build.query<Data<Card[]>, string>({ query: (q) => 'explore/channels?q=' + enc(q) }),
     publicChannel: build.query<Data<{ channel: Card; history: Snapshot[] }>, string>({
       query: (id) => 'explore/channels/' + enc(id),

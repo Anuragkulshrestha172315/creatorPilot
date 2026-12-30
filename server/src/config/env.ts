@@ -22,7 +22,7 @@ if (!['development', 'production', 'test'].includes(nodeEnv)) {
 }
 
 const isProduction = nodeEnv === 'production';
-const configuredClientUrl = process.env.CLIENT_URL ?? (isProduction ? '' : 'http://localhost:5173');
+const configuredClientUrl = process.env.CLIENT_URL ?? (isProduction ? process.env.RENDER_EXTERNAL_URL : 'http://localhost:5173');
 
 if (!configuredClientUrl) {
   throw new Error('CLIENT_URL is required in production.');

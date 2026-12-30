@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CompareButton } from './Compare';
 import { SaveButton } from './SaveButton';
 import { OwnerAnalytics } from './Owner';
 import { Link, useParams, useLocation } from 'react-router-dom';
@@ -142,7 +143,12 @@ function Audience({ analysis, id, page }: { analysis: Analysis; id: string; page
           </div>
         </div>
         <aside className="xp-box">
-          <h2>Next video script</h2>
+          <div className="xp-row">
+            <h2>Next video script</h2>
+            <button className="xp-back" disabled={!selected.length} onClick={() => setSelected([])}>
+              Clear ({selected.length}/8)
+            </button>
+          </div>
           <p>Choose up to eight comments from this page. Your follow-up will address those requests.</p>
           {analysis.comments
             .filter((c) => selected.includes(c.id))
@@ -191,7 +197,10 @@ export default function VideoPage() {
         />
         <div className="xp-box">
           <h2>{v.snippet.title}</h2>
-          <SaveButton id={id} kind="video" />
+          <div className="xp-tools">
+            <CompareButton video={v} />
+            <SaveButton id={id} kind="video" />
+          </div>
           <p>
             {date(v.snippet.publishedAt)} · {duration(v.contentDetails.durationSeconds) || 'Live or upcoming'}
           </p>

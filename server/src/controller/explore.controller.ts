@@ -27,7 +27,7 @@ export function createExploreController({
   enqueue: (userId: string, feature: string, input: unknown) => Promise<unknown>;
 }) {
   return {
-    feed: route(() => service.feed()),
+    feed: route((req) => service.feed(valid(req.query.q ?? '', /^[^\x00-\x1F]{0,180}$/u).trim())),
     find: route((req) => service.find(valid(req.query.q ?? '', /^[^\x00-\x1F]{0,180}$/u).trim())),
     channel: route(async (req) => {
       const channel = await service.channel(valid(req.params.id, channelPattern));

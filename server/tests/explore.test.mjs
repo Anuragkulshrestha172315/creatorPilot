@@ -38,6 +38,10 @@ test('guest discovery, hidden subscribers, uploads, top search and cache use off
   assert.equal(first[0].statistics.subscriberCount, null);
   await service.find('');
   assert.equal(calls.length, 2);
+  assert.equal((await service.feed('camera'))[0].id, videoId);
+  assert.ok(
+    calls.some((c) => c.searchParams.get('q') === 'camera' && c.searchParams.get('type') === 'video'),
+  );
   assert.equal((await service.uploads(channelId, '', false)).next, 'page2');
   await service.uploads(channelId, 'page2', false);
   assert.ok(calls.some((c) => c.searchParams.get('pageToken') === 'page2'));

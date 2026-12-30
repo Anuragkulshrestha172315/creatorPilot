@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { billing } from './routes/billing.routes.js';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
@@ -15,7 +16,31 @@ export const app = express();
 const proxyHops = Number(process.env.TRUSTED_PROXY_HOPS ?? 0);
 if (!Number.isInteger(proxyHops) || proxyHops < 0 || proxyHops > 5) throw new Error('Invalid proxy count.');
 if (proxyHops) app.set('trust proxy', proxyHops);
-app.use(helmet());
+const serveStudio = process.env.SERVE_STUDIO === 'true';
+app.use(
+  helmet(
+    serveStudio
+      ? {
+          crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+          referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+          contentSecurityPolicy: {
+            directives: {
+              imgSrc: ["'self'", 'data:', 'https:'],
+              scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
+              frameSrc: ['https://accounts.google.com', 'https://www.youtube-nocookie.com'],
+              connectSrc: [
+                "'self'",
+                'https://accounts.google.com',
+                'https://www.googleapis.com',
+                'https://youtubeanalytics.googleapis.com',
+              ],
+              frameAncestors: ["'none'"],
+            },
+          },
+        }
+      : {},
+  ),
+);
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -58,5 +83,12 @@ app.use(
 );
 app.use(cookieParser());
 app.use('/api/v1', indexRouter);
+if (serveStudio) {
+  const root = resolve('public');
+  app.use(express.static(root, { index: false, redirect: false }));
+  app.get(/^\/(?!api(?:\/|$)|assets(?:\/|$))[^.]*$/, (_req, res) => {
+    res.sendFile('index.html', { root });
+  });
+}
 app.use(notFoundMiddleware);
 app.use(errorMiddleware);

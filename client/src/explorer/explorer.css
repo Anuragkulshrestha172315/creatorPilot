@@ -748,7 +748,7 @@
 .xp-by:hover {
   text-decoration: underline;
 }
-.xp-avatar {
+.xp-initial {
   line-height: 1;
   font-size: 13px;
   display: grid;
@@ -760,7 +760,7 @@
   height: 24px;
   text-transform: uppercase;
 }
-.xp-avatar.large {
+.xp-initial.large {
   width: 64px;
   height: 64px;
   font-size: 26px;
@@ -809,5 +809,316 @@
   .xp-section {
     flex-wrap: wrap;
     gap: 12px;
+  }
+}
+.xp-filters {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.xp-results {
+  margin-bottom: 18px;
+}
+.xp-results + .xp-filters {
+  margin-top: 0;
+}
+.xp-search {
+  flex-shrink: 0;
+}
+.xp-feed .xp-video h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.xp-meta {
+  border-top: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 15px;
+}
+.xp-meta .xp-by {
+  margin: 0;
+  min-width: 0;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xp-by svg {
+  display: inline;
+  vertical-align: middle;
+}
+.xp-compare {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 7px 9px;
+  color: #494d65;
+  background: #f2f4fa;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.xp-compare:hover,
+.xp-compare[aria-pressed='true'] {
+  background: #ece7ff;
+  color: var(--purple);
+}
+.xp-tray {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 96vw;
+  width: max-content;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: white;
+  border: 1px solid var(--edge);
+  box-shadow: 0 8px 45px #16104c3d;
+  border-radius: 16px;
+  z-index: 10;
+}
+.xp:has(.xp-tray) {
+  padding-bottom: 100px;
+}
+.xp-tray button {
+  position: relative;
+}
+.xp-tray img {
+  width: 64px;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.xp-tray span {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  background: #171932;
+  color: white;
+  width: 18px;
+  border-radius: 50%;
+  line-height: 18px;
+}
+.xp-comparison {
+  margin: auto;
+  width: min(920px, 96vw);
+  max-height: 90dvh;
+  border-radius: 20px;
+  padding: clamp(14px, 3vw, 30px);
+  color: inherit;
+}
+.xp-comparison::backdrop {
+  background: #17142d99;
+}
+.xp-table-wrap {
+  overflow: auto;
+}
+.xp-comparison table {
+  width: 100%;
+  table-layout: fixed;
+  min-width: 460px;
+  font-size: 14px;
+}
+.xp-comparison td,
+.xp-comparison th {
+  border-bottom: 1px solid var(--edge);
+  padding: 12px;
+  text-align: left;
+}
+.xp-comparison th:first-child {
+  width: 105px;
+  position: sticky;
+  left: 0;
+  background: white;
+}
+.xp-comparison img {
+  border-radius: 8px;
+  width: 100%;
+  margin-bottom: 10px;
+}
+.xp-comparison a:hover {
+  color: var(--purple);
+}
+.xp-comparison progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--purple);
+  margin-top: 4px;
+}
+.xp .xp-draft.active {
+  color: var(--purple);
+  background: #f6f4ff;
+}
+.xp nav a {
+  white-space: nowrap;
+}
+.xp .xp-words {
+  font-size: 13px;
+  color: var(--dim);
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .xp nav a {
+    flex: 1;
+  }
+  .xp-filters .xp-tabs {
+    width: 100%;
+  }
+  .xp-filters .xp-tabs button {
+    flex: 1;
+  }
+  .xp-filters .xp-tools {
+    width: 100%;
+    gap: 6px;
+  }
+  .xp-filters .xp-tools select,
+  .xp-filters .xp-btn {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    padding: 9px 5px;
+    gap: 3px;
+  }
+  .xp-filters .xp-btn:only-child {
+    flex: none;
+    margin-left: auto;
+    padding: 8px 16px;
+  }
+  .xp-tray {
+    gap: 10px;
+    padding: 10px;
+  }
+  .xp-tray .xp-btn {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .xp-tray img {
+    width: 32px;
+    height: 28px;
+  }
+  .xp-tray .xp-tools {
+    gap: 5px;
+  }
+  .xp-comparison td,
+  .xp-comparison th {
+    padding: 8px;
+  }
+  .xp main {
+    padding-top: 20px;
+  }
+  .xp-intro {
+    margin-bottom: 16px;
+  }
+  .xp-filters {
+    margin-top: 16px;
+    gap: 9px;
+  }
+}
+.xp .xp-prompter[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1rem;
+  margin: auto;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #10111c;
+  color: #faf9ff;
+  padding: clamp(14px, 3vw, 34px);
+}
+.xp .xp-prompter button,
+.xp .xp-prompter label {
+  margin: 0;
+  font-size: 15px;
+}
+.xp .xp-prompter .xp-reader {
+  overflow: auto;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  letter-spacing: 0;
+  font-weight: 600;
+  max-width: 36em;
+  justify-self: center;
+  overscroll-behavior: contain;
+  mask-image: linear-gradient(transparent, black 9%, black 91%, transparent);
+}
+.xp-reader:before,
+.xp-reader:after {
+  content: '';
+  display: block;
+  height: 30dvh;
+}
+.xp-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.xp .xp-prompter input[type='range'] {
+  padding: 0;
+  accent-color: #ad97ff;
+  max-width: 115px;
+}
+.xp-comparison progress {
+  appearance: none;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.xp-comparison progress::-webkit-progress-bar {
+  background: #eceaf9;
+}
+.xp-comparison progress::-webkit-progress-value {
+  background: var(--purple);
+}
+@media (max-width: 560px) {
+  .xp-comparison table {
+    min-width: 0;
+    display: block;
+    font-size: 12px;
+  }
+  .xp-comparison :is(thead, tbody) {
+    display: block;
+  }
+  .xp-comparison tr {
+    display: flex;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--edge);
+    padding: 6px 0;
+  }
+  .xp-comparison tr :is(th, td) {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    padding: 4px;
+  }
+  .xp-comparison tr th:first-child {
+    flex: 0 0 100%;
+    position: static;
+    color: var(--dim);
+    padding-bottom: 0;
+  }
+  .xp-comparison img {
+    aspect-ratio: 16/9;
+    object-fit: cover;
+  }
+  .xp-comparison thead a {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  .xp-comparison td {
+    font-variant-numeric: tabular-nums;
   }
 }

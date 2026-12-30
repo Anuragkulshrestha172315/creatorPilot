@@ -40,7 +40,7 @@ export default function Profile() {
       <section className="studio xp-profile">
         <article>
           <div className="xp-tools">
-            <span className="xp-avatar large">{Array.from(user.name)[0]}</span>
+            <span className="xp-initial large">{Array.from(user.name)[0]}</span>
             <div>
               <h2>{user.name}</h2>
               {user.email} · {user.emailVerified ? 'Verified' : 'Unverified'}

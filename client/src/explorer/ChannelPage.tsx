@@ -1,3 +1,4 @@
+import { CompareButton } from './Compare';
 import { SaveButton } from './SaveButton';
 import { OwnerAnalytics } from './Owner';
 import { useState } from 'react';
@@ -7,7 +8,7 @@ import { Chart, count, date, duration, full, Icon, Pager, Portrait, Status, thum
 import type { Video } from '../types/youtube';
 
 export function VideoCard({ video: v }: { video: Video }) {
-  const image = v.snippet.thumbnails?.maxres?.url || thumb(v.snippet.thumbnails);
+  const image = v.snippet.thumbnails?.high?.url || thumb(v.snippet.thumbnails);
   return (
     <Link to={'/video/' + v.id} className="xp-video">
       <div>
@@ -75,7 +76,10 @@ function Library({ id }: { id: string }) {
               </div>
               <div className="xp-grid videos">
                 {videos.map((v) => (
-                  <VideoCard key={v.id} video={v} />
+                  <article key={v.id}>
+                    <VideoCard video={v} />
+                    <CompareButton video={v} />
+                  </article>
                 ))}
               </div>
             </>
