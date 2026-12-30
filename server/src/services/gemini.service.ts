@@ -3,6 +3,7 @@ import type { AnalysisComment, InsightItem } from '../types/insight.types.js';
 
 export interface GeminiService {
   analyzeComments(input: {
+    report?:(i:number,o:number)=>void;
     comments: AnalysisComment[];
     transcript: string | null;
     videoTitle: string;
@@ -89,6 +90,8 @@ export const createGeminiService = ({
     } catch {
       throw new AppError(502, 'Gemini returned an invalid response.');
     }
+    const usage=(payload as {usageMetadata?:Record<string,number>})?.usageMetadata;
+    input.report?.(usage?.promptTokenCount??0,(usage?.candidatesTokenCount??0)+(usage?.thoughtsTokenCount??0));
     const text = (
       payload as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;

@@ -1,3 +1,4 @@
+import {measure} from './usage.service.js';
 import {Queue,Worker,UnrecoverableError} from 'bullmq';
 import {AppError} from '../utils/AppError.js';
 import * as dao from '../dao/studio.dao.js';
@@ -9,7 +10,7 @@ export function studioJobs(redisUrl:string,apiKey:string|null,model:string){
  const queue=new Queue(name,{connection:{...connection,maxRetriesPerRequest:1,enableOfflineQueue:false}});
  const worker=new Worker(name,async job=>{
    const {userId,id}=job.data;
-   try{ await dao.processTask(userId,id,model,createWriter({apiKey,model})); }
+   try{ await dao.processTask(userId,id,model,(...args)=>measure(userId,job.name,model,report=>createWriter({apiKey,model,report})(...args))); }
    catch(error){
      const terminal=error instanceof AppError && error.statusCode<500;
      if(terminal||job.attemptsMade>=2){

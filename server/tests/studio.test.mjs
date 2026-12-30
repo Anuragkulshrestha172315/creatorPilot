@@ -45,3 +45,18 @@ test('foreign conversations, feedback and revisions are inaccessible',async()=>{
  assert.equal(error.statusCode,404);
  }
 });
+import {checkLimits} from '../dist/dao/account.dao.js';
+import {createAccountController} from '../dist/controller/account.controller.js';
+test('direct usage enforcement includes zero, daily, monthly and chat limits',()=>{
+ const counts={daily:2,monthly:5,chat:1};
+ for(const key of Object.keys(counts)){
+  assert.throws(()=>checkLimits(counts,{daily:null,monthly:null,chat:null,[key]:counts[key]},'chat'),/limit/);
+ }
+ assert.throws(()=>checkLimits({...counts,daily:0},{daily:0,monthly:null,chat:null},'insights'),/limit/);
+});
+test('password confirmation precedes deletion and ignores supplied owner ID',async()=>{
+ const events=[];
+ const c=createAccountController({dao:{confirm:async u=>{events.push(u);throw Error('invalid')}},cancel:async()=>events.push('cancel')});
+ await new Promise(resolve=>c.erase({authUser:{id:'other'},body:{userId:'owner'}},{},resolve));
+ assert.deepEqual(events,['other']);
+});

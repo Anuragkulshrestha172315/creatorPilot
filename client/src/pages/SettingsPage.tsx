@@ -1,3 +1,4 @@
+import AccountControls from '../components/dashboard/AccountControls';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -249,6 +250,7 @@ export default function SettingsPage() {
           </>
         )}
       </section>
+      <AccountControls/>
       {actionError && <p className="dashboard-status dashboard-status-error" role="alert">{actionError}</p>}
       {actionMessage && <p className="dashboard-status" role="status">{actionMessage}</p>}
     </>

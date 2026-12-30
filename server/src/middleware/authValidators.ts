@@ -21,7 +21,7 @@ const singleUseTokenValidator = (): ValidationChain =>
     .isHexadecimal()
     .withMessage('Token is invalid.');
 
-const newPasswordValidator = (): ValidationChain =>
+export const newPasswordValidator = (): ValidationChain =>
   body('password')
     .isString()
     .withMessage('Password is required.')

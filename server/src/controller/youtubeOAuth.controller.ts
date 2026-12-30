@@ -25,6 +25,7 @@ type YouTubeOAuthDao = Pick<
 
 interface YouTubeOAuthControllerDependencies {
   dao: YouTubeOAuthDao;
+  meter?:<T>(u:string,run:()=>Promise<T>)=>Promise<T>;
   google: YouTubeOAuthService;
   clientId: string | null;
   clientSecret: string | null;
@@ -53,6 +54,7 @@ const oauthOutcomeForError = (error: unknown): string => {
 };
 
 export const createYouTubeOAuthController = ({
+  meter=(_,run)=>run(),
   dao,
   google,
   clientId,
@@ -230,6 +232,7 @@ export const createYouTubeOAuthController = ({
     requireConfigured();
 
     const refreshToken = decryptYouTubeRefreshToken(credential.encryptedRefreshToken, encryptionKey!);
+    const text=await meter(userId,async()=>{
     let text: string;
     try {
       const access = await google.refreshAccessToken(refreshToken);
@@ -262,6 +265,8 @@ export const createYouTubeOAuthController = ({
       throw error;
     }
 
+    return text;
+    });
     const existing = await dao.findTranscriptForVideo(userId, videoId);
     const updatedAt = now();
     await dao.saveTranscriptForVideo(userId, videoId, text, updatedAt, 'youtube');

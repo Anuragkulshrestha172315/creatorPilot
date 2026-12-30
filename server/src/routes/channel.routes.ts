@@ -1,3 +1,4 @@
+import {measure} from '../services/usage.service.js';
 import { Router } from 'express';
 import express from 'express';
 import * as channelDao from '../dao/channel.dao.js';
@@ -35,7 +36,8 @@ import { createYouTubeOAuthService } from '../services/youtubeOAuth.service.js';
 import { createBackgroundJobs } from '../services/backgroundJobs.service.js';
 import { createGeminiService } from '../services/gemini.service.js';
 
-const youtubeOAuthController = createYouTubeOAuthController({
+export const youtubeOAuthController = createYouTubeOAuthController({
+  meter:(u,run)=>measure(u,'captions','youtube',run),
   dao: channelDao,
   google: createYouTubeOAuthService({
     clientId: env.GOOGLE_CLIENT_ID ?? '',
@@ -50,11 +52,13 @@ const youtubeOAuthController = createYouTubeOAuthController({
   clientUrl: env.CLIENT_URL,
 });
 const controller = createChannelController({
+  meter:(u,run)=>measure(u,'channel','youtube',run),
   dao: channelDao,
   youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),
   revokeYouTubeAuthorization: youtubeOAuthController.revokeForUser,
 });
 const backgroundJobs = createBackgroundJobs({
+  usageModel: env.GEMINI_MODEL,
   redisUrl: env.REDIS_URL,
   dao: { ...channelDao, ...commentDao, ...insightDao },
   youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),

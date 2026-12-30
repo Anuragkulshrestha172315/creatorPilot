@@ -304,3 +304,7 @@ Style generation accepts up to five transcripts and pasted samples. Scripts use 
 ### Add script revisions, feedback and sourced research chat
 
 Scripts retain 20 revisions with explicit restore. Review uses saved text. Chat threads use user-prefixed Mongo text indexes, bounded history and validated citations. Browser back navigation warning and database checks pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Add account controls, data lifecycle and usage reservations
+
+Account routes support name, password, export, usage and confirmed deletion. Mongo transactions serialize reservations. Failed attempts count. Production requires configured quotas. Real revocation, concurrency and deletion need isolated verification. Server tests with Redis, both typechecks and builds, and diff check passed.

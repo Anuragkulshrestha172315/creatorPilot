@@ -27,6 +27,7 @@ type ChannelDao = Pick<
 
 interface ChannelControllerDependencies {
   dao: ChannelDao;
+  meter?:<T>(u:string,run:()=>Promise<T>)=>Promise<T>;
   youtube: YouTubeService;
   revokeYouTubeAuthorization?: (userId: string) => Promise<boolean>;
   now?: () => Date;
@@ -97,6 +98,7 @@ const channelStateResponse = (
 };
 
 export const createChannelController = ({
+  meter=(_,run)=>run(),
   dao,
   youtube,
   revokeYouTubeAuthorization = async () => true,
@@ -132,7 +134,7 @@ export const createChannelController = ({
 
       let fetched;
       try {
-        fetched = await youtube.fetchChannelData(reference);
+        fetched = await meter(userId,()=>youtube.fetchChannelData(reference));
         const fetchedAt = now();
         await dao.saveFetchedChannelData(
           userId,
@@ -200,7 +202,7 @@ export const createChannelController = ({
       if (!current) {
         throw new AppError(404, 'No YouTube channel is connected.');
       }
-      fetched = await youtube.fetchChannelData({ kind: 'id', value: current.channel.id });
+      fetched = await meter(userId,()=>youtube.fetchChannelData({ kind: 'id', value: current.channel.id }));
       const fetchedAt = now();
       await dao.saveFetchedChannelData(
         userId,

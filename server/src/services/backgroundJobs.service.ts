@@ -1,3 +1,4 @@
+import {measure} from './usage.service.js';
 import { Queue, Worker } from 'bullmq';
 import type { CommentResource } from '../types/comment.types.js';
 import type * as channelDao from '../dao/channel.dao.js';
@@ -59,6 +60,7 @@ export const createBackgroundJobs = ({
   dao,
   youtube,
   gemini,
+  usageModel,
   geminiConfigured = Boolean(gemini),
   queueName = QUEUE_NAME,
 }: {
@@ -83,6 +85,7 @@ export const createBackgroundJobs = ({
     >;
   youtube: Pick<YouTubeService, 'fetchVideoComments'>;
   gemini?: GeminiService;
+  usageModel?:string;
   geminiConfigured?: boolean;
 }): BackgroundJobManager => {
   const queue = new Queue<BackgroundJobData>(queueName, {
@@ -195,11 +198,13 @@ export const createBackgroundJobs = ({
         const transcript = await dao.findTranscriptForVideo(data.userId, data.videoId);
         let generated;
         try {
-          generated = await gemini.analyzeComments({
+          const analyze=(report?:(i:number,o:number)=>void)=>gemini.analyzeComments({
+            report,
             comments: cleaned,
             transcript: transcript?.text ?? null,
             videoTitle: video.snippet.title,
           });
+          generated=usageModel?await measure(data.userId,'insights',usageModel,analyze):await analyze();
         } catch (error: unknown) {
           let code: InsightFailureCode = 'upstream-error';
           let message = 'Audience insights could not be generated. Try again later.';
@@ -310,7 +315,8 @@ export const createBackgroundJobs = ({
       await dao.setCommentImportProgress(data.userId, data.videoId, job.id ?? '', 35, 'running', job.attemptsStarted);
       let comments: CommentResource[];
       try {
-        comments = await youtube.fetchVideoComments(data.videoId, channel.channel.id);
+        const fetchComments=()=>youtube.fetchVideoComments(data.videoId,channel.channel.id);
+        comments=usageModel?await measure(data.userId,'comments','youtube',fetchComments):await fetchComments();
       } catch (error: unknown) {
         const failure = getJobFailure(error);
         if (!failure.retryable) {

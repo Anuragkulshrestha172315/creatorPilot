@@ -12,7 +12,7 @@ export function validateFields(value:unknown,keys:string[],cap:number){
  }
  return result;
 }
-export const createWriter=({apiKey,model,fetchImpl=fetch}:{apiKey:string|null,model:string,fetchImpl?:typeof fetch}):Generate=>async(instruction,data,keys,cap)=>{
+export const createWriter=({apiKey,model,report,fetchImpl=fetch}:{apiKey:string|null,model:string,report?:(i:number,o:number)=>void,fetchImpl?:typeof fetch}):Generate=>async(instruction,data,keys,cap)=>{
  if(!apiKey) throw new AppError(503,'Configure Gemini to enable writing.');
  const response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
   method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},signal:AbortSignal.timeout(60000),
@@ -25,6 +25,7 @@ export const createWriter=({apiKey,model,fetchImpl=fetch}:{apiKey:string|null,mo
  });
  if(!response.ok) throw new AppError(response.status===429?429:502,'Writing service unavailable. Check quota and try again.');
  const payload=await response.json();
+ report?.(payload.usageMetadata?.promptTokenCount??0,(payload.usageMetadata?.candidatesTokenCount??0)+(payload.usageMetadata?.thoughtsTokenCount??0));
  const raw=payload.candidates?.[0]?.content?.parts?.map((p:{text?:string})=>p.text).join('');
  return validateFields(JSON.parse(raw),keys,cap);
 };
