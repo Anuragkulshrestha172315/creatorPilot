@@ -1,3 +1,4 @@
+import { AppError } from '../utils/AppError.js';
 import { Types } from 'mongoose';
 import { InsightModel } from '../models/Insight.js';
 import type { InsightFailureCode, InsightItem, InsightRecord } from '../types/insight.types.js';
@@ -22,6 +23,8 @@ export const findInsightForUser = async (
   userId: string,
   videoId: string,
 ): Promise<StoredInsight | null> => {
+  await InsightModel.updateOne({userId,videoId,status:{$in:['queued','running']},updatedAt:{$lt:new Date(Date.now()-600000)}},
+    {$set:{status:'error',failureCode:'upstream-error',failureMessage:'Analysis timed out. Please retry.',retryable:true}});
   const record = await InsightModel.findOne({ userId, videoId }).select('+jobId').lean().exec();
   if (!record) return null;
   return {
@@ -47,7 +50,7 @@ export const setInsightJob = async (
   now: Date,
 ): Promise<void> => {
   await InsightModel.findOneAndUpdate(
-    { userId, videoId },
+    { userId, videoId, status:{$nin:['queued','running']} },
     {
       $set: {
         sourceVersion,
@@ -63,7 +66,10 @@ export const setInsightJob = async (
       $setOnInsert: { userId: userObjectId(userId), videoId },
     },
     { upsert: true, runValidators: true },
-  ).exec();
+  ).exec().catch(error=>{
+    if(error.code===11000)throw new AppError(429,'Analysis is already in progress.');
+    throw error;
+  });
 };
 
 export const setInsightProgress = async (

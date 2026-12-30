@@ -229,3 +229,13 @@ test('insight analysis reports missing key, no comments and too few comments', a
   });
   assert.equal(missingKey.error.statusCode, 503);
 });
+
+test('expired comment imports suppress insight excerpts and prevent provider calls',async()=>{
+ const controller=createInsightsController({
+  dao:baseDao({findCommentImportForUser:async()=>({fetchedAt:new Date(0)}),findInsightForUser:async()=>{throw Error('stale read')}}),
+  geminiConfigured:true,jobs:{}
+ });
+ const req={authUser:{id:'user-a'},params:{videoId:'video_0000001'}};
+ assert.equal((await invoke(controller.getStatus,req)).body.data.status,'not-analyzed');
+ assert.equal((await invoke(controller.analyze,req)).error.statusCode,409);
+});

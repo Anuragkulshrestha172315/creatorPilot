@@ -93,7 +93,7 @@ export default function VideoDetailPage() {
       sortBy,
       order,
     },
-    { skip: !shouldLoadComments || !hasFreshCommentData },
+    { refetchOnMountOrArgChange:true, skip: !shouldLoadComments || !hasFreshCommentData || !!commentStatus?.isImporting },
   );
   const cooldownUntil = Date.parse(commentStatus?.cooldownUntil ?? '');
   const [cooldownClock, setCooldownClock] = useState(Date.now());
@@ -231,7 +231,7 @@ export default function VideoDetailPage() {
   const commentsError = commentListQuery.error
     ? getApiErrorDetails(commentListQuery.error, 'Comments could not be loaded.').message
     : null;
-  const insightData = insightStatusQuery.data?.data;
+  const insightData = insightStatusQuery.currentData?.data;
   const insightError = analyzeResult.error
     ? getApiErrorDetails(analyzeResult.error, 'Audience insights could not be generated.').message
     : insightStatusQuery.error

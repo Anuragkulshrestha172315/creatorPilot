@@ -312,3 +312,7 @@ Account routes support name, password, export, usage and confirmed deletion. Mon
 ### Add test-only Razorpay subscriptions and signed webhook processing
 
 Settings checkout uses configured plan IDs and labels. Webhook state governs usage reservations. Verified signatures and test fixtures. Sandbox provider checkout pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Harden job recovery, logging, stale data and Mongo integration coverage
+
+68 server tests and a disposable Mongo 8 replica test passed, including concurrent limits, signed event fixture logic, duplicate events, editing, chat retrieval and account erasure. Mock API Chrome checks passed at 375 and 1280 pixels for four dashboard pages and keyboard evidence and drawer controls. Server runtime and client npm audits returned zero findings. No live services tested. Server tests with Redis, both typechecks and builds, and diff check passed.

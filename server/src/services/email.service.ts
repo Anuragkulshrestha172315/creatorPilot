@@ -5,6 +5,7 @@ const transporter = env.SMTP
   ? nodemailer.createTransport({
       host: env.SMTP.host,
       port: env.SMTP.port,
+      requireTLS: env.NODE_ENV==='production',
       secure: env.SMTP.port === 465,
       auth: {
         user: env.SMTP.user,
@@ -23,7 +24,7 @@ const deliverAuthLink = async (
   url: string,
 ): Promise<void> => {
   if (!transporter || !env.SMTP) {
-    console.info(`CreatorPilot ${kind} link for ${to}: ${url}`);
+    console.warn('SMTP unavailable. Cannot deliver '+kind+'.');
     return;
   }
 
@@ -36,7 +37,7 @@ const deliverAuthLink = async (
   });
 };
 
-/** Sends an email-verification link or logs it only in development without SMTP. */
+/** Sends an email-verification link when SMTP is configured. */
 export const sendVerificationEmail = async (to: string, token: string): Promise<void> => {
   const url = new URL('/verify-email', env.CLIENT_URL);
   url.searchParams.set('token', token);
@@ -44,7 +45,7 @@ export const sendVerificationEmail = async (to: string, token: string): Promise<
   await deliverAuthLink('email verification', to, 'Verify your CreatorPilot email', url.toString());
 };
 
-/** Sends a password-reset link or logs it only in development without SMTP. */
+/** Sends a password-reset link when SMTP is configured. */
 export const sendPasswordResetEmail = async (to: string, token: string): Promise<void> => {
   const url = new URL('/reset-password', env.CLIENT_URL);
   url.searchParams.set('token', token);

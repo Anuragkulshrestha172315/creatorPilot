@@ -1,5 +1,5 @@
 import {measure} from './usage.service.js';
-import { Queue, Worker } from 'bullmq';
+import { Queue, Worker, UnrecoverableError } from 'bullmq';
 import type { CommentResource } from '../types/comment.types.js';
 import type * as channelDao from '../dao/channel.dao.js';
 import type * as commentDao from '../dao/comment.dao.js';
@@ -95,7 +95,7 @@ export const createBackgroundJobs = ({
   const logBackgroundErrorOnce = (error: Error) => {
     if (backgroundErrorLogged) return;
     backgroundErrorLogged = true;
-    console.error('Background job error:', error);
+    console.error('Background job error:', process.env.NODE_ENV==='production'?'Queue operation failed':error);
   };
   queue.on('error', logBackgroundErrorOnce);
 
@@ -223,6 +223,10 @@ export const createBackgroundJobs = ({
               retryable = false;
             }
           }
+          if(retryable&&job.attemptsStarted<(job.opts.attempts??1)){
+            await dao.setInsightProgress(data.userId,data.videoId,job.id??'',10,'queued',job.attemptsStarted);
+          throw error;
+          }
           await dao.failInsightJob(
             data.userId,
             data.videoId,
@@ -232,6 +236,7 @@ export const createBackgroundJobs = ({
             retryable,
             job.attemptsStarted,
           );
+          if(!retryable)throw new UnrecoverableError(message);
           throw error;
         }
 
@@ -361,7 +366,7 @@ export const createBackgroundJobs = ({
     if (!job) return;
     const data = job.data;
     const canRetry = job.attemptsMade < (job.opts.attempts ?? 1);
-    if (canRetry) return;
+    if (canRetry || error instanceof UnrecoverableError || (error instanceof AppError && error.statusCode<500)) return;
     if (data.kind === 'insight-analysis') {
       if (error.message.includes('disconnected') || error.message.includes('no longer available')) return;
       await dao.failInsightJob(

@@ -1,4 +1,4 @@
-import {billing} from './routes/billing.routes.js';
+import { billing } from './routes/billing.routes.js';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -26,9 +26,27 @@ app.use(
     credentials: true,
   }),
 );
-app.use(morgan(':method :status :response-time ms'));
-app.post('/api/v1/billing/webhook',express.raw({type:'application/json',limit:'128kb'}),billing.webhook);
+app.use(
+  morgan((tokens, req, res) =>
+    JSON.stringify({
+      event: 'request',
+      method: tokens.method(req, res),
+      status: tokens.status(req, res),
+      durationMs: tokens['response-time'](req, res),
+    }),
+  ),
+);
+app.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+app.post(
+  '/api/v1/billing/webhook',
+  express.raw({ type: 'application/json', limit: '128kb' }),
+  billing.webhook,
+);
 const transcriptPath = /^\/api\/v1\/channel\/videos\/[^/]+\/transcript\/?$/u;
+app.use(/^\/api\/v1\/(?:scripts\/[^/]+|style-profile\/generate)\/?$/u, express.json({ limit: '128kb' }));
 app.use(
   express.json({
     limit: '16kb',

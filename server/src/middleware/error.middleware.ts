@@ -19,8 +19,8 @@ export const errorMiddleware: ErrorRequestHandler = (error: unknown, _req, res, 
   ) {
     res.status(409).json({
       success: false,
-      message: 'A user with this email already exists.',
-      errors: [{ field: 'email', message: 'This email is already registered.' }],
+      message: 'A matching record already exists.',
+      errors: [],
     });
     return;
   }
@@ -48,7 +48,7 @@ export const errorMiddleware: ErrorRequestHandler = (error: unknown, _req, res, 
     return;
   }
 
-  console.error('Unhandled request error:', error);
+  console.error(JSON.stringify({event:'unhandled_request_error',type:error instanceof Error?error.name:'unknown'}));
   res.status(500).json({
     success: false,
     message: 'Internal server error.',

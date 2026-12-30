@@ -81,7 +81,8 @@ const toVideoResource = (record: VideoRecord): VideoResource => ({
   snippet: record.snippet,
   statistics: record.statistics,
   contentDetails: record.contentDetails,
-  hasTranscript: record.hasTranscript ?? Boolean(record.transcript?.text),
+  hasTranscript: record.transcript?.source==='youtube' ?
+    +record.transcript.updatedAt>Date.now()-30*86400000 : record.hasTranscript ?? Boolean(record.transcript?.text),
 });
 
 const connectLockFilter = (userId: string, now: Date) => ({
@@ -315,7 +316,7 @@ export const listVideosForUser = async (
   filter.isLatest = { $ne: false };
   const total = await VideoModel.countDocuments(filter).exec();
   const videos = await VideoModel.find(filter)
-    .select('-transcript')
+    .select('-transcript.text')
     .sort({
       [sortFields[options.sortBy]]: options.order === 'asc' ? 1 : -1,
       videoId: 1,
@@ -331,7 +332,7 @@ export const findVideoForUser = async (
   userId: string,
   videoId: string,
 ): Promise<VideoResource | null> => {
-  const video = await VideoModel.findOne({ userId, videoId }).select('-transcript').exec();
+  const video = await VideoModel.findOne({ userId, videoId }).select('-transcript.text').exec();
   return video ? toVideoResource(video) : null;
 };
 
@@ -340,6 +341,7 @@ export const findTranscriptForVideo = async (
   videoId: string,
 ): Promise<VideoRecord['transcript'] | null> => {
   const video = await VideoModel.findOne({ userId, videoId }).select('transcript').exec();
+  if(video?.transcript?.source==='youtube' && +video.transcript.updatedAt<=Date.now()-30*86400000)return null;
   return video?.transcript ?? null;
 };
 
@@ -413,7 +415,8 @@ export const deleteChannelForUser = async (userId: string): Promise<void> => {
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      for(const model of [Idea,Style,Script,Task,Revision,Thread,Message]) await model.collection.deleteMany({userId:new Types.ObjectId(userId)},{session});
+      await Style.deleteOne({userId,'sourceVideoIds.0':{$exists:true}},{session});
+      for(const model of [Idea,Script,Task,Revision,Thread,Message]) await model.collection.deleteMany({userId:new Types.ObjectId(userId)},{session});
       await ChannelModel.deleteOne({ userId }, { session }).exec();
       await VideoModel.deleteMany({ userId }, { session }).exec();
       await CommentModel.deleteMany({ userId }, { session }).exec();

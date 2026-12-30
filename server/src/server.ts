@@ -11,6 +11,6 @@ const startServer = async (): Promise<void> => {
 };
 
 startServer().catch((error: unknown) => {
-  console.error('Failed to start CreatorPilot API:', error);
-  process.exitCode = 1;
+  console.error(JSON.stringify({event:'startup_failed',type:error instanceof Error?error.name:'unknown'}));
+  process.exit(1);
 });
