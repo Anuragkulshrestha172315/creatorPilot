@@ -78,10 +78,10 @@ export default function VideoDetailPage() {
     { userId, videoId: videoId ?? '' },
     {
       skip: !shouldLoadComments,
-      pollingInterval: 2000,
+      refetchOnMountOrArgChange: true,
     },
   );
-  const commentStatus = commentStatusQuery.data?.data;
+  const commentStatus = commentStatusQuery.currentData?.data;
   const hasFreshCommentData = Boolean(commentStatus?.fetchedAt) && !commentStatus?.stale;
   const commentListQuery = useGetVideoCommentsQuery(
     {
@@ -108,8 +108,8 @@ export default function VideoDetailPage() {
   }, [cooldownClock, cooldownUntil]);
 
   const isCoolingDown = Number.isFinite(cooldownUntil) && cooldownUntil > cooldownClock;
-  const comments = commentListQuery.data?.data.comments ?? [];
-  const commentPagination = commentListQuery.data?.data.pagination;
+  const comments = commentListQuery.currentData?.data.comments ?? [];
+  const commentPagination = commentListQuery.currentData?.data.pagination;
   const shouldLoadInsights =
     activeSection === 'topics' &&
     status === 'ready' &&
@@ -121,9 +121,21 @@ export default function VideoDetailPage() {
     { userId, videoId: videoId ?? '' },
     {
       skip: !shouldLoadInsights,
-      pollingInterval: shouldLoadInsights ? 2000 : 0,
+      refetchOnMountOrArgChange: true,
     },
   );
+
+  useEffect(() => {
+    if (commentStatusQuery.isUninitialized || commentStatusQuery.isFetching || commentStatusQuery.isError || !(commentStatus?.isImporting)) return;
+    const timer = window.setTimeout(() => commentStatusQuery.refetch(), 2000);
+    return () => window.clearTimeout(timer);
+  }, [commentStatusQuery, commentStatus]);
+
+  useEffect(() => {
+    if (insightStatusQuery.isUninitialized || insightStatusQuery.isFetching || insightStatusQuery.isError || !(['queued', 'running'].includes(insightStatusQuery.currentData?.data.status ?? ''))) return;
+    const timer = window.setTimeout(() => insightStatusQuery.refetch(), 2000);
+    return () => window.clearTimeout(timer);
+  }, [insightStatusQuery]);
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
     let nextIndex: number | null = null;
@@ -455,7 +467,7 @@ export default function VideoDetailPage() {
                 <p className="dashboard-comments-notice" role="status">Loading comment import status…</p>
               )}
               {!isSampleData &&
-                !commentStatus?.fetchedAt &&
+                !commentStatusQuery.isLoading && !commentStatus?.fetchedAt &&
                 !commentStatus?.stale &&
                 (!commentStatus || commentStatus.status === 'not-imported' || commentStatus.status === 'importing') && (
                 <p className="dashboard-section-empty">
@@ -499,7 +511,9 @@ export default function VideoDetailPage() {
                   {commentListQuery.isFetching && debouncedSearch && (
                     <p className="dashboard-comments-notice" role="status">Searching…</p>
                   )}
-                  {commentsError && comments.length === 0 ? null : comments.length === 0 ? (
+                  {commentListQuery.isFetching && !commentListQuery.currentData ? (
+                    <div className="comment-placeholder" role="status" aria-label="Loading comments"><span /><span /><span /></div>
+                  ) : commentsError && comments.length === 0 ? null : comments.length === 0 ? (
                     <p className="dashboard-section-empty">
                       {debouncedSearch ? 'No comments found.' : 'No comments available for this video.'}
                     </p>

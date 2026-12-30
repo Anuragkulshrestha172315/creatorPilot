@@ -81,7 +81,7 @@ export default function SettingsPage() {
     const result = oauthCallbackMessages[outcome];
     if (result) {
       if (result.isError) setActionError(result.message);
-      else setActionMessage(result.message);
+      else setActionMessage('');
     }
     const cleanParams = new URLSearchParams(searchParams);
     cleanParams.delete('youtubeOAuth');
@@ -219,11 +219,7 @@ export default function SettingsPage() {
           <p className="dashboard-status">
             Refresh channel data before authorizing YouTube caption access.
           </p>
-        ) : !channel || isSampleData ? (
-          <p className="dashboard-status">
-            Connect a real YouTube channel before authorizing caption access.
-          </p>
-        ) : youtubeStatusQuery.data?.data.connected ? (
+        ) : !channel || isSampleData ? null : youtubeStatusQuery.data?.data.connected ? (
           <div className="dashboard-channel-actions">
             <p className="dashboard-status" role="status">YouTube caption access is connected.</p>
             <button

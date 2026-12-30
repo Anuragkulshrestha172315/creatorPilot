@@ -137,7 +137,7 @@
   gap: 18px;
   padding: 0 32px;
   border-bottom: 1px solid #d8d4c9;
-  background: rgb(244 241 232 / 96%);
+  background: #f4f1e8;
 }
 
 .dashboard-topbar-spacer {
@@ -1830,4 +1830,12 @@
   .video-row {
     transition: none;
   }
+}
+
+.comment-placeholder span {
+  display: block;
+  height: 68px;
+  margin: 16px 0;
+  background: linear-gradient(#dedacd 0 12px, transparent 12px 24px, #e8e5db 24px);
+  border-radius: 4px;
 }
