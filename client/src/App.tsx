@@ -15,6 +15,7 @@ import SettingsPage from './pages/SettingsPage';
 import ProfilePage from './pages/ProfilePage';
 import InsightsPage from './pages/InsightsPage';
 
+import IdeasPage from './pages/IdeasPage';
 export default function App() {
   return (
     <Routes>
@@ -32,6 +33,7 @@ export default function App() {
           <Route index element={<DashboardPage />} />
           <Route path="videos" element={<VideosPage />} />
           <Route path="videos/:videoId" element={<VideoDetailPage />} />
+          <Route path="ideas" element={<IdeasPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="insights" element={<InsightsPage />} />

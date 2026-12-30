@@ -1,0 +1,11 @@
+import {Router} from 'express';
+import {authenticate} from '../middleware/authenticate.js';
+import {createUserRateLimiter} from '../middleware/channelAccess.js';
+import * as dao from '../dao/studio.dao.js';
+import {createStudioController} from '../controller/studio.controller.js';
+const c=createStudioController({dao});
+export const studioRouter=Router();
+studioRouter.use(['/ideas'],authenticate,createUserRateLimiter(120));
+studioRouter.get('/ideas',c.list);
+studioRouter.post('/ideas/generate',createUserRateLimiter(15),c.generate);
+studioRouter.patch('/ideas/:id',c.update);

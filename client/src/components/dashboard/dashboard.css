@@ -1839,3 +1839,17 @@
   background: linear-gradient(#dedacd 0 12px, transparent 12px 24px, #e8e5db 24px);
   border-radius: 4px;
 }
+.studio { max-width: 900px; line-height: 1.65; overflow-wrap: anywhere; }
+.studio article { background: #fffdf7; border: 1px solid #d8d4c9; padding: clamp(16px,3vw,30px); margin: 18px 0; border-radius: 12px; }
+.studio h2 { font: 600 1.5rem Georgia,serif; margin: 8px 0; }
+.studio p, .studio details { margin: 10px 0; }
+.studio summary { cursor: pointer; font-weight: 600; }
+.studio a { text-decoration: underline; text-underline-offset: 3px; }
+.studio blockquote { padding-left: 16px; border-left: 3px solid #cc734d; margin: 14px 0; }
+.studio button { background: #242a25; color: white; padding: 9px 16px; border-radius: 8px; margin: 8px 10px 8px 0; }
+.studio button.quiet { color: #343631; background: #edeadf; }
+.studio button:disabled { opacity: .6; cursor: wait; }
+.studio label { display: block; margin: 12px 0; font-weight: 600; }
+.studio :is(input:not([type=checkbox]),textarea,select) { display: block; width: 100%; padding: 10px; border: 1px solid #928f82; border-radius: 6px; font-weight: 400; background: white; }
+.studio [role=alert] { color: #99331c; }
+.studio :focus-visible { outline: 3px solid #ad5228; outline-offset: 3px; }

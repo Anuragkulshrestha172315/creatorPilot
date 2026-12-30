@@ -11,7 +11,7 @@ export const requireYouTubeApiKey = (apiKey: string | null): RequestHandler =>
     next();
   };
 
-const createUserRateLimiter = (limit: number) =>
+export const createUserRateLimiter = (limit: number) =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit,

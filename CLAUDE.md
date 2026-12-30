@@ -292,3 +292,7 @@ Studio roadmap follows CreatorPilot_Complete_Spec.md in order. Fixed opaque head
 ### Align audience analysis with source and freshness rules
 
 Insights now use 5–150 usable comments, model and title cache keys, structured Gemini output, alias IDs, and import freshness checks. Real Gemini acceptance pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Add ranked ideas and linked comment evidence
+
+GET and generate ideas reuse stored insights without another provider call. PATCH saves or dismisses. Coverage uses exact question matches and existing transcript flags, so paraphrases can be missed. Mongo walkthrough pending. Server tests with Redis, both typechecks and builds, and diff check passed.
