@@ -66,8 +66,22 @@ export const saveStyle=async(userId:string,values:Record<string,string>)=>Style.
 export const removeStyle=async(userId:string)=>Style.deleteOne({userId});
 export const scripts=(userId:string)=>Script.find({userId,...visible()},'title updatedAt ideaId').sort({updatedAt:-1}).lean();
 export const script=(userId:string,_id:string)=>Script.findOne({userId,_id,...visible()}).lean();
-export const removeScript=async(userId:string,_id:string)=>Script.findOneAndDelete({userId,_id}).lean();
-export const saveScript=(userId:string,_id:string,content:string)=>Script.findOneAndUpdate({userId,_id,...visible()},{content,status:'edited'},{new:true}).lean();
+export const removeScript=(userId:string,_id:string)=>mongoose.connection.transaction(async session=>{
+ const deleted=await Script.findOneAndDelete({userId,_id},{session});
+ await Revision.deleteMany({userId,scriptId:_id},{session});
+ return deleted?{deleted:true}:null;
+});
+export const saveScript=(userId:string,_id:string,content:string)=>mongoose.connection.transaction(async session=>{
+ const old=await Script.findOneAndUpdate({userId,_id,...visible()},{content,status:'edited'},{session}).lean();
+ if(!old)return null;
+ if(old.content!==content){
+   const filter={userId,scriptId:_id};
+   await Revision.create([{...filter,content:old.content,expiresAt:old.expiresAt}],{session});
+   const older=await Revision.find(filter,'_id').session(session).sort({_id:-1}).skip(20).lean();
+   if(older.length)await Revision.deleteMany({...filter,_id:{$in:older.map(r=>r._id)}},{session});
+ }
+ return {saved:true};
+});
 export const newTask=async(userId:string,feature:string,input:unknown)=>Task.create({userId,feature,input,expiresAt:new Date(Date.now()+3600000)});
 export const task=(userId:string,_id:string)=>Task.findOne({userId,_id,...visible()},'-input').lean();
 export const failTask=(userId:string,_id:string,message:string)=>Task.updateOne({userId,_id,status:{$ne:'completed'}},{$set:{status:'failed',message},$unset:{input:1}});
@@ -83,6 +97,33 @@ export async function processTask(userId:string,_id:string,model:string,generate
     const result=await write(session);
     await Task.updateOne({userId,_id},{result},{session});
   });
+ }
+ if(job.feature==='feedback'){
+   const draft=await script(userId,input.scriptId);
+   if(!draft)throw new AppError(404,'Draft unavailable.');
+   const feedback=await generate('Give one specific editing suggestion per field. Do not rewrite the script.',{draft:draft.content},['hook','clarity','structure','length'],600);
+   return complete(async()=>feedback);
+ }
+ if(job.feature==='chat'){
+   const threadId=input.threadId;
+   const previous=await history(userId,threadId);
+   if(!previous)throw new AppError(404,'Conversation unavailable.');
+   const {sources,expiresAt}=await retrieve(userId,input.question);
+   let answer:{text:string,sources:Evidence[]}={text:insufficient,sources:[]};
+   if(sources.length){
+     const response=await generate('Answer the question only from supplied sources. Use history only for context. Return comma-separated source indices in ids. If insufficient, return ids as none and answer as '+insufficient,{
+       question:input.question,history:previous.slice(-6).map(m=>m.text?.slice(0,500)),sources:sources.map((s,id)=>({id,text:s.text}))
+     },['answer','ids'],2500);
+     answer=citedAnswer(response.answer,response.ids,sources);
+   }
+   return complete(async session=>{
+     if(!await Thread.findOneAndUpdate({userId,_id:threadId},{updatedAt:new Date()},{session}))throw new AppError(404,'Conversation unavailable.');
+     const base={userId,threadId,expiresAt};
+     await Message.insertMany([{...base,role:'user',text:input.question},{...base,role:'assistant',...answer}],{session});
+     const older=await Message.find({userId,threadId},'_id').session(session).sort({_id:-1}).skip(40).lean();
+     if(older.length)await Message.deleteMany({userId,threadId,_id:{$in:older.map(r=>r._id)}},{session});
+     return {saved:true};
+   });
  }
  if(job.feature==='style'){
    const rows=await VideoModel.find({userId,videoId:{$in:input.videoIds},hasTranscript:true,...transcriptFilter()},'videoId transcript').sort({videoId:1}).lean();
@@ -115,3 +156,49 @@ export async function processTask(userId:string,_id:string,model:string,generate
  });
 }
 export const savedIdea=(userId:string,_id:string)=>Idea.exists({userId,_id,state:'saved',...visible()});
+
+import {Revision,Thread,Message} from '../models/Studio.js';
+export const revisions=(userId:string,scriptId:string)=>Revision.find({userId,scriptId,...visible()}).sort({_id:-1}).limit(20).lean();
+export const threads=(userId:string)=>Thread.find({userId}).sort({updatedAt:-1}).lean();
+export const thread=(userId:string,_id:string)=>Thread.exists({userId,_id});
+export const startThread=(userId:string,title:string)=>Thread.create({userId,title});
+export const history=async(userId:string,threadId:string)=>{
+ if(!await thread(userId,threadId))return null;
+ return (await Message.find({userId,threadId,...visible()}).sort({_id:-1}).limit(40).lean()).reverse();
+};
+export const clearThread=(userId:string,_id:string)=>mongoose.connection.transaction(async session=>{
+ const deleted=await Thread.findOneAndDelete({userId,_id},{session});
+ await Message.deleteMany({userId,threadId:_id},{session});
+ await Task.deleteMany({userId,'input.threadId':_id},{session});
+ return deleted;
+});
+export const insufficient='Not enough evidence in your data.';
+export function citedAnswer(answer:string,ids:string,sources:Evidence[]){
+ const cited=sources.filter((_,i)=>ids.split(',').map(x=>x.trim()).includes(String(i)));
+ return cited.length&&answer!==insufficient?{text:answer,sources:cited}:{text:insufficient,sources:[]};
+}
+type Evidence={type:string,id:string,videoId:string,text:string};
+async function retrieve(userId:string,question:string){
+ const channel=await ChannelModel.findOne({userId,fetchedAt:fresh()}).lean();
+ if(!channel?.fetchedAt)throw new AppError(409,'Connect or refresh a channel first.');
+ const imports=await CommentImportModel.find({userId,fetchedAt:fresh()}).lean();
+ const videoId={$in:imports.map(x=>x.videoId)};
+ const $text={$search:question.replace(/["-]/g,' ').slice(0,200)};
+ const [comments,videos,items]=await Promise.all([
+ CommentModel.find({userId,videoId,$text},{score:{$meta:'textScore'}}).sort({score:{$meta:'textScore'}}).limit(12).lean(),
+ VideoModel.find({userId,hasTranscript:true,...transcriptFilter(),$text},{score:{$meta:'textScore'}}).sort({score:{$meta:'textScore'}}).limit(4).lean(),
+ InsightModel.find({userId,status:'completed',videoId}).sort({analyzedAt:-1}).limit(10).lean()
+ ]);
+ const words=question.toLowerCase().split(/\s+/).filter(w=>w.length>2);
+ const sources:Evidence[]=[
+ ...comments.map(c=>({type:'comment',id:c.commentId,videoId:c.videoId,text:c.text.slice(0,500)})),
+ ...videos.map(v=>{
+   const text=v.transcript!.text;
+   const pos=Math.max(0,words.map(w=>text.toLowerCase().indexOf(w)).find(i=>i>=0)??0);
+   return {type:'transcript',id:v.videoId,videoId:v.videoId,text:text.slice(Math.max(0,pos-300),pos+900)};
+ }),
+ ...items.flatMap(i=>i.items.flatMap((x,n)=>!x.inference&&words.some(w=>x.title.toLowerCase().includes(w))?[{type:'insight',id:i._id+'-'+n,videoId:i.videoId,text:x.title}]:[])).slice(0,6)
+ ];
+ const expiresAt=new Date(month+Math.min(+channel.fetchedAt,...imports.map(i=>+i.fetchedAt!),...videos.filter(v=>v.transcript?.source==='youtube').map(v=>+v.transcript!.updatedAt)));
+ return {sources,expiresAt};
+}

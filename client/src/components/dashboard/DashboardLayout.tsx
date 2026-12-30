@@ -17,7 +17,7 @@ const primaryNavigation = [
   { to: '/dashboard/profile', label: 'Profile', icon: 'profile', end: false },
 ];
 
-const upcomingNavigation: string[] = ['Chat'];
+const upcomingNavigation: string[] = [];
 
 function NavigationIcon({ name }: { name: string }) {
   const common = {
@@ -198,6 +198,7 @@ function DashboardLayoutContent() {
           <p className="dashboard-nav-label dashboard-nav-label-spaced">Create</p>
           <NavLink className={({isActive})=>'dashboard-nav-link'+(isActive?' is-active':'')} to="/dashboard/ideas"><NavigationIcon name="videos" /><span>Ideas</span></NavLink>
           <NavLink className={({isActive})=>'dashboard-nav-link'+(isActive?' is-active':'')} to="/dashboard/scripts"><NavigationIcon name="videos" /><span>Scripts</span></NavLink>
+          <NavLink className={({isActive})=>'dashboard-nav-link'+(isActive?' is-active':'')} to="/dashboard/chat"><NavigationIcon name="videos" /><span>Chat</span></NavLink>
           {upcomingNavigation.map((item) => (
             <div className="dashboard-nav-link dashboard-nav-disabled" aria-disabled="true" key={item}>
               <NavigationIcon name="upcoming" />

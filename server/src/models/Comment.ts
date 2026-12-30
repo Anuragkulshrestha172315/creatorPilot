@@ -20,4 +20,5 @@ commentSchema.index({ userId: 1, videoId: 1, commentId: 1 }, { unique: true });
 commentSchema.index({ userId: 1, videoId: 1, publishedAt: -1 });
 commentSchema.index({ userId: 1, videoId: 1, likeCount: -1 });
 
+commentSchema.index({userId:1,'text':'text'});
 export const CommentModel = model<CommentRecord>('Comment', commentSchema);

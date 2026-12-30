@@ -31,3 +31,17 @@ test('draft, style and writing job queries always take identity from authenticat
  assert.equal(error.statusCode,404);
  }
 });
+import {citedAnswer,insufficient} from '../dist/dao/studio.dao.js';
+import {createResearchController} from '../dist/controller/studio.controller.js';
+test('unrecognized references cannot produce a chat answer',()=>{
+ assert.equal(citedAnswer('claim','9',[{id:'x'}]).text,insufficient);
+ assert.deepEqual(citedAnswer('claim','0,9',[{id:'x'}]).sources,[{id:'x'}]);
+});
+test('foreign conversations, feedback and revisions are inaccessible',async()=>{
+ const mine=async u=>u==='other'?null:{};
+ const c=createResearchController({dao:{script:mine,thread:mine,history:mine,clearThread:mine}});
+ for(const handler of [c.history,c.send,c.remove,c.feedback,c.revisions]){
+ const error=await new Promise(resolve=>handler({authUser:{id:'other'},params:{id:'a'.repeat(24)},body:{userId:'owner',question:'test'}},{},resolve));
+ assert.equal(error.statusCode,404);
+ }
+});

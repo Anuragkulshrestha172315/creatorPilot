@@ -23,3 +23,12 @@ const task=new Schema({userId:owner,feature:String,input:Schema.Types.Mixed,resu
 task.index({userId:1,createdAt:-1});
 task.index({expiresAt:1},{expireAfterSeconds:0});
 export const Task=model('StudioTask',task);
+const revision=new Schema({userId:owner,scriptId:Schema.Types.ObjectId,content:String,expiresAt:Date},{timestamps:true});
+revision.index({userId:1,scriptId:1,createdAt:-1});
+export const Revision=model('ScriptRevision',revision);
+const thread=new Schema({userId:owner,title:String},{timestamps:true});
+thread.index({userId:1,createdAt:-1});
+export const Thread=model('ChatThread',thread);
+const message=new Schema({userId:owner,threadId:Schema.Types.ObjectId,role:String,text:String,sources:[source],expiresAt:Date},{timestamps:true});
+message.index({userId:1,threadId:1,createdAt:-1});
+export const Message=model('ChatMessage',message);

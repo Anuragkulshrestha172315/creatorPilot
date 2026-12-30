@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState,useEffect} from 'react';
 import {PageHeading} from '../components/dashboard/DashboardUI';
 import {Evidence,useStudio,type Source,type Ideas} from '../services/studioApi';
 type Profile={profile:{fields:Record<string,string>}|null,videos:{videoId:string,snippet:{title:string}}[]};
@@ -22,13 +22,33 @@ function Style(){
 }
 function Editor({id}:{id:string}){
  const path='scripts/'+id;
- const {data,busy,act,status}=useStudio<Draft>(path);
+ const {data,busy,act,status,output}=useStudio<Draft>(path);
  const [text,setText]=useState<string>();
+ const revisions=useStudio<{_id:string,createdAt:string,content:string}[]>(path+'/revisions');
+ const dirty=text!==undefined&&text!==data?.content;
+ useEffect(()=>{
+   if(!dirty)return;
+   const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true};
+   const guard=(e:MouseEvent)=>{
+     if((e.target as HTMLElement).closest('a,button[data-switch]')&&!confirm('Discard unsaved changes?')){
+       e.preventDefault();e.stopPropagation();
+     }
+   };
+   window.addEventListener('beforeunload',warn);
+   document.addEventListener('click',guard,true);
+   return ()=>{window.removeEventListener('beforeunload',warn);document.removeEventListener('click',guard,true)};
+ },[dirty]);
  if(!data)return status;
  return <article><h2>{data.title}</h2>
  <p>Verify all facts, numbers and quotations before recording.</p><Evidence items={data.evidence}/>
  <label>Draft<textarea rows={18} maxLength={20000} value={text??data.content} onChange={e=>setText(e.target.value)}/></label>
  <button disabled={busy||!text?.trim()} onClick={async()=>{if(await act(path,'PATCH',{content:text}))setText(undefined)}}>Save draft</button>
+ <button disabled={busy||dirty} onClick={()=>act(path+'/feedback')}>Review saved draft</button>
+ {dirty&&<span>Unsaved changes</span>}
+ {Object.entries(output).map(([key,value])=><p key={key}><strong>{key}</strong> · {value}</p>)}
+ <details><summary>Revision history</summary>{revisions.status}
+ {!revisions.data?.length&&<p>Previous versions appear after you save changes.</p>}
+ {revisions.data?.map(r=><p key={r._id}>{new Date(r.createdAt).toLocaleString()} <button data-switch onClick={()=>setText(r.content)}>Restore to editor</button></p>)}</details>
  <button className="quiet" disabled={busy} onClick={()=>confirm('Delete draft?')&&act(path,'DELETE')}>Delete</button>{status}
  </article>
 }
@@ -43,9 +63,9 @@ export default function ScriptsPage(){
  <article><h2>New draft</h2>
  <label>Saved idea<select value={ideaId} onChange={e=>setIdea(e.target.value)}><option value="">Choose a saved idea</option>{saved?.map(i=><option key={i._id} value={i._id}>{i.title}</option>)}</select></label>
  <label>Length<select value={length} onChange={e=>setLength(e.target.value)}>{['short','medium','long'].map(l=><option key={l}>{l}</option>)}</select></label>
- {[false,true].map(regenerate=><button key={String(regenerate)} disabled={busy||!ideaId} onClick={()=>{setId('');void act('scripts','POST',{ideaId,length,regenerate})}}>{regenerate?'Regenerate as new draft':'Generate script'}</button>)}{status}</article>
+ {[false,true].map(regenerate=><button data-switch key={String(regenerate)} disabled={busy||!ideaId} onClick={()=>{setId('');void act('scripts','POST',{ideaId,length,regenerate})}}>{regenerate?'Regenerate as new draft':'Generate script'}</button>)}{status}</article>
  <h2>Draft library</h2>{!data?.length&&<p>No drafts yet. Save an idea to begin.</p>}
- {data?.map(d=><button className="quiet" key={d._id} onClick={()=>setId(d._id)}>{d.title}</button>)}
+ {data?.map(d=><button data-switch className="quiet" key={d._id} onClick={()=>setId(d._id)}>{d.title}</button>)}
  {(id||output.scriptId)&&data?.some(d=>d._id===(id||output.scriptId))&&<Editor key={id||output.scriptId} id={id||output.scriptId}/>}
  </div>
 }

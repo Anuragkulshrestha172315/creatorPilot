@@ -52,3 +52,21 @@ export const createWritingController=({dao,enqueue}:{dao:typeof studio,enqueue:E
  },202),
  task:endpoint((u,_,r)=>dao.task(u,id(r.params.id))),
 });
+export const createResearchController=({dao,enqueue}:{dao:typeof studio,enqueue:Enqueue})=>({
+ revisions:endpoint(async(u,_,r)=>{
+  const key=id(r.params.id);
+  return await dao.script(u,key)?dao.revisions(u,key):null;
+ }),
+ feedback:endpoint(async(u,_,r)=>{
+  const scriptId=id(r.params.id);
+  return await dao.script(u,scriptId)?enqueue(u,'feedback',{scriptId}):null;
+ },202),
+ list:endpoint(u=>dao.threads(u)),
+ create:endpoint((u,b)=>dao.startThread(u,field(b.title,100))),
+ history:endpoint((u,_,r)=>dao.history(u,id(r.params.id))),
+ remove:endpoint((u,_,r)=>dao.clearThread(u,id(r.params.id))),
+ send:endpoint(async(u,b,r)=>{
+   const threadId=id(r.params.id);
+   return await dao.thread(u,threadId)?enqueue(u,'chat',{threadId,question:field(b.question,1000)}):null;
+ },202),
+});

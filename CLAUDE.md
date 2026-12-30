@@ -300,3 +300,7 @@ GET and generate ideas reuse stored insights without another provider call. PATC
 ### Build style profiles and background script drafting
 
 Style generation accepts up to five transcripts and pasted samples. Scripts use saved ideas, optional profiles and capped structured output. Writing tasks store input temporarily in Mongo and pass IDs through Redis. GET writing-jobs/:id tracks status. Provider and database checks pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Add script revisions, feedback and sourced research chat
+
+Scripts retain 20 revisions with explicit restore. Review uses saved text. Chat threads use user-prefixed Mongo text indexes, bounded history and validated citations. Browser back navigation warning and database checks pending. Server tests with Redis, both typechecks and builds, and diff check passed.

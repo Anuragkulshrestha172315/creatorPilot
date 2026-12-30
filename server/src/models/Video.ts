@@ -77,4 +77,5 @@ const videoSchema = new Schema<VideoRecord>(
 videoSchema.index({ userId: 1, videoId: 1 }, { unique: true });
 videoSchema.index({ userId: 1, 'snippet.publishedAt': -1 });
 
+videoSchema.index({userId:1,'transcript.text':'text'});
 export const VideoModel = model<VideoRecord>('Video', videoSchema);
