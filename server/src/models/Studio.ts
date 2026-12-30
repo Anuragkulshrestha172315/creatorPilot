@@ -11,3 +11,15 @@ const idea = new Schema({
 idea.index({userId:1,createdAt:-1});
 idea.index({userId:1,sourceHash:1,rank:1},{unique:true});
 export const Idea=model('Idea',idea);
+
+const style=new Schema({userId:owner,fields:{type:Map,of:String},sourceVideoIds:[String],expiresAt:Date,sourceHash:String},{timestamps:true});
+style.index({userId:1},{unique:true});
+export const Style=model('StyleProfile',style);
+const script=new Schema({userId:owner,ideaId:Schema.Types.ObjectId,title:String,content:String,evidence:[source],expiresAt:Date,status:{type:String,default:'draft'},sourceHash:String},{timestamps:true});
+script.index({userId:1,updatedAt:-1});
+script.index({userId:1,sourceHash:1},{unique:true});
+export const Script=model('Script',script);
+const task=new Schema({userId:owner,feature:String,input:Schema.Types.Mixed,result:Schema.Types.Mixed,status:{type:String,default:'queued'},message:String,expiresAt:Date},{timestamps:true});
+task.index({userId:1,createdAt:-1});
+task.index({expiresAt:1},{expireAfterSeconds:0});
+export const Task=model('StudioTask',task);

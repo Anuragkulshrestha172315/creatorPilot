@@ -1,4 +1,4 @@
-import {Idea} from '../models/Studio.js';
+import {Idea,Style,Script,Task} from '../models/Studio.js';
 import mongoose, { Types } from 'mongoose';
 import { ChannelModel } from '../models/Channel.js';
 import { VideoModel } from '../models/Video.js';
@@ -413,7 +413,7 @@ export const deleteChannelForUser = async (userId: string): Promise<void> => {
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      await Idea.deleteMany({userId},{session});
+      for(const model of [Idea,Style,Script,Task]) await model.collection.deleteMany({userId:new Types.ObjectId(userId)},{session});
       await ChannelModel.deleteOne({ userId }, { session }).exec();
       await VideoModel.deleteMany({ userId }, { session }).exec();
       await CommentModel.deleteMany({ userId }, { session }).exec();

@@ -9,3 +9,16 @@ studioRouter.use(['/ideas'],authenticate,createUserRateLimiter(120));
 studioRouter.get('/ideas',c.list);
 studioRouter.post('/ideas/generate',createUserRateLimiter(15),c.generate);
 studioRouter.patch('/ideas/:id',c.update);
+
+import {createWritingController} from '../controller/studio.controller.js';
+import {studioJobs} from '../services/studioJobs.service.js';
+import {env} from '../config/env.js';
+const enqueue=studioJobs(env.REDIS_URL,env.GEMINI_API_KEY,env.GEMINI_MODEL);
+const w=createWritingController({dao,enqueue});
+const expensive=createUserRateLimiter(30);
+studioRouter.use(['/style-profile','/scripts','/writing-jobs'],authenticate,createUserRateLimiter(300));
+studioRouter.route('/style-profile').get(w.profile).put(w.saveStyle).delete(w.removeStyle);
+studioRouter.post('/style-profile/generate',expensive,w.style);
+studioRouter.route('/scripts').get(w.scripts).post(expensive,w.draft);
+studioRouter.route('/scripts/:id').get(w.script).patch(w.edit).delete(w.remove);
+studioRouter.get('/writing-jobs/:id',w.task);

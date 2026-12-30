@@ -296,3 +296,7 @@ Insights now use 5–150 usable comments, model and title cache keys, structured
 ### Add ranked ideas and linked comment evidence
 
 GET and generate ideas reuse stored insights without another provider call. PATCH saves or dismisses. Coverage uses exact question matches and existing transcript flags, so paraphrases can be missed. Mongo walkthrough pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Build style profiles and background script drafting
+
+Style generation accepts up to five transcripts and pasted samples. Scripts use saved ideas, optional profiles and capped structured output. Writing tasks store input temporarily in Mongo and pass IDs through Redis. GET writing-jobs/:id tracks status. Provider and database checks pending. Server tests with Redis, both typechecks and builds, and diff check passed.

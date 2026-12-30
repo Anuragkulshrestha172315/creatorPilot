@@ -27,3 +27,28 @@ export const createStudioController=({dao}:{dao:typeof studio})=>({
    return dao.changeIdea(u,id(r.params.id),b.state);
  }),
 });
+
+import {fields,lengths} from '../services/writing.service.js';
+type Enqueue=(u:string,feature:string,input:unknown)=>Promise<unknown>;
+export const createWritingController=({dao,enqueue}:{dao:typeof studio,enqueue:Enqueue})=>({
+ profile:endpoint(u=>dao.profile(u)),
+ saveStyle:endpoint((u,b)=>dao.saveStyle(u,Object.fromEntries(fields.map(k=>[k,field(b[k],500)])))),
+ removeStyle:endpoint(u=>dao.removeStyle(u)),
+ style:endpoint((u,b)=>{
+   const videoIds=b.videoIds??[];
+   const text=b.text?field(b.text,10000):'';
+   if(!Array.isArray(videoIds)||videoIds.length>5||videoIds.some(x=>typeof x!=='string'||!/^[-\w]{11}$/.test(x))||(!videoIds.length&&!text))throw new AppError(400,'Paste text or select up to five videos.');
+   return enqueue(u,'style',{videoIds,text});
+ },202),
+ scripts:endpoint(u=>dao.scripts(u)),
+ script:endpoint((u,_,r)=>dao.script(u,id(r.params.id))),
+ remove:endpoint((u,_,r)=>dao.removeScript(u,id(r.params.id))),
+ edit:endpoint((u,b,r)=>dao.saveScript(u,id(r.params.id),field(b.content,20000))),
+ draft:endpoint(async(u,b)=>{
+   const ideaId=id(b.ideaId);
+   if(typeof b.length!=='string'||!Object.hasOwn(lengths,b.length))throw new AppError(400,'Select a length.');
+   if(!await dao.savedIdea(u,ideaId))throw new AppError(404,'Saved idea not found.');
+   return enqueue(u,'draft',{ideaId,length:b.length,regenerate:b.regenerate===true});
+ },202),
+ task:endpoint((u,_,r)=>dao.task(u,id(r.params.id))),
+});
