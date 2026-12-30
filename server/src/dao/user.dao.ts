@@ -266,3 +266,19 @@ export const clearRefreshSession = async (userId: string): Promise<void> => {
     },
   ).exec();
 };
+
+import { AppError } from '../utils/AppError.js';
+export async function googleAccount(identity:{email:string,name:string,googleId:string,authoritative:boolean}){
+ const {email,name,googleId}=identity;
+ const linked=await UserModel.findOne({googleId,email,emailVerified:true});
+ if(linked)return {user:toPublicUser(linked),sessionVersion:linked.sessionVersion};
+ const existing=await UserModel.findOne({email}).select('+googleId');
+ if(existing&&(!identity.authoritative||!existing.emailVerified||existing.googleId&&existing.googleId!==googleId))
+   throw new AppError(403,'Sign in with your existing email and password.');
+ const user=existing?await UserModel.findOneAndUpdate(
+   {_id:existing._id,email,emailVerified:true,$or:[{googleId:{$exists:false}},{googleId}]},
+   {$set:{googleId}},{returnDocument:'after'})
+   :await UserModel.create({email,name,googleId,emailVerified:true});
+ if(!user)throw new AppError(409,'Account changed. Please retry.');
+ return {user:toPublicUser(user),sessionVersion:user.sessionVersion};
+}

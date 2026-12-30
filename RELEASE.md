@@ -23,3 +23,9 @@ Collect JSON HTTP logs, queue age, retries, failed jobs, Redis eviction counts, 
 Enable encrypted managed database snapshots with owner-approved retention, recovery objectives and access controls. Restore a snapshot into an isolated network with outbound mail, payments and provider calls disabled. Validate indexes, counts, source ownership and a representative draft. Apply the deletion ledger before switching traffic. Reconcile queued work with Mongo state before resuming workers. Record recovery time and verify data loss against the approved objectives. A disposable synthetic dump and restore only checks tooling.
 
 For rollback, suspend ingress and drain active workers. Restore the prior image pair by digest and verify readiness and sign-in before routing traffic. Review schema compatibility and partial indexes first. If a restore is needed, preserve the current database, validate a separate restored copy and obtain approval before switching. Rotate exposed credentials and review queued operations before reopening.
+
+## Optional Google identity
+
+Set GOOGLE_SIGN_IN_CLIENT_ID to the Web client ID registered for the browser origin. Keep it separate from the YouTube authorization client. Check Google Identity Services popup login, returning login, wrong audience and expired tokens, matching verified accounts and normal password sign-in. Automatic linking requires a verified local email and Google authority over that email through Gmail or Workspace. A Google-only user can establish a password through the reset flow before deleting the account.
+
+Run `bash scripts/container-smoke.sh` to build both images, run them on an internal Docker network with disposable MongoDB and Redis, and exercise API and browser routes through Nginx.

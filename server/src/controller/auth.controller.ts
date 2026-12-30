@@ -394,3 +394,16 @@ export const resetPassword: RequestHandler = asyncHandler<
     }),
   );
 });
+
+import { createIdentityVerifier } from '../services/googleIdentity.service.js';
+const googleClientId = process.env.GOOGLE_SIGN_IN_CLIENT_ID?.trim() ?? '';
+const verifyGoogle = createIdentityVerifier(googleClientId);
+export const googleConfig: RequestHandler = (_req,res) => {
+  res.json(apiResponse({message:'Sign-in options.',data:{clientId:googleClientId}}));
+};
+export const googleLogin = asyncHandler(async (req,res)=>{
+  const credential=(req.body as {credential?:unknown})?.credential;
+  const account=await userDao.googleAccount(await verifyGoogle(credential));
+  const data=await issueSession(account.user,account.sessionVersion,res);
+  res.json(apiResponse({message:'Login successful.',data}));
+});

@@ -1,3 +1,4 @@
+import GoogleLogin from '../components/auth/GoogleLogin';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthFeedback from '../components/auth/AuthFeedback';
@@ -45,6 +46,7 @@ export default function LoginPage() {
       title="Log in"
       description="Pick up where your next idea begins."
     >
+      <GoogleLogin/>
       <form className="space-y-5" onSubmit={submit} noValidate>
         {message && <AuthFeedback kind="error" message={message} />}
         <FormField

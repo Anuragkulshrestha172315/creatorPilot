@@ -1,3 +1,4 @@
+import { googleAccount, findByEmailForLogin } from '../dist/dao/user.dao.js';
 // Deliberately accepts no external URI. Only a generated local database is used.
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -31,6 +32,13 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
     emailVerified: true,
   });
   const userId = String(user._id);
+  const identity = { email: user.email, googleId: 'fixture', name: 'Creator', authoritative: true };
+  await assert.rejects(googleAccount({ ...identity, authoritative: false }));
+  assert.equal((await googleAccount(identity)).user.id, userId);
+  assert.equal((await googleAccount(identity)).user.id, userId);
+  assert.ok((await findByEmailForLogin(identity.email)).passwordHash);
+  assert.equal(await models.User.countDocuments({ email: identity.email }), 1);
+  await assert.rejects(googleAccount({ ...identity, googleId: 'different' }));
   const other = String(new mongoose.Types.ObjectId());
   const videoId = 'abcdefghijk';
   const now = new Date();

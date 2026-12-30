@@ -65,3 +65,6 @@ authRouter.post(
   validateRequest,
   resetPassword,
 );
+import { googleConfig, googleLogin } from '../controller/auth.controller.js';
+authRouter.get('/google',googleConfig);
+authRouter.post('/google',loginLimiter,googleLogin);
