@@ -45,6 +45,7 @@ const insightSchema = new Schema<InsightRecord>(
     retryable: { type: Boolean, default: true },
     items: { type: [insightItemSchema], default: [] },
     analyzedAt: { type: Date },
+    expiresAt: { type: Date },
   },
   { timestamps: true },
 );

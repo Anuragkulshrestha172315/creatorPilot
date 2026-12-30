@@ -31,6 +31,7 @@ export async function research(userId: string) {
   const insights = await InsightModel.find({
     userId,
     status: 'completed',
+    ...visible(),
     videoId: { $in: imports.map((x) => x.videoId) },
   })
     .sort({ videoId: 1 })
@@ -45,6 +46,7 @@ export async function research(userId: string) {
     month +
       Math.min(
         +channel.fetchedAt,
+        ...insights.map((i) => +i.expiresAt! - month),
         ...imports.map((i) => +i.fetchedAt!),
         ...videos.filter((v) => v.transcript?.source === 'youtube').map((v) => +v.transcript!.updatedAt),
       ),
@@ -128,12 +130,11 @@ export const changeIdea = (userId: string, _id: string, state: string) =>
 
 export const profile = async (userId: string) => ({
   profile: await Style.findOne({ userId, ...visible() }).lean(),
-  videos: await VideoModel.find(
-    { userId, hasTranscript: true, ...transcriptFilter() },
-    'videoId snippet.title',
-  )
-    .limit(50)
-    .lean(),
+  videos: (await ChannelModel.exists({ userId, fetchedAt: fresh() }))
+    ? await VideoModel.find({ userId, hasTranscript: true, ...transcriptFilter() }, 'videoId snippet.title')
+        .limit(50)
+        .lean()
+    : [],
 });
 export const manualExpiry = new Date('9999-01-01');
 export const saveStyle = async (userId: string, values: Record<string, string>) =>
@@ -213,13 +214,17 @@ export async function processTask(userId: string, _id: string, model: string, ge
       ['hook', 'clarity', 'structure', 'length'],
       600,
     );
-    return complete(async () => feedback);
+    return complete(async (session) => {
+      await Task.updateOne({ userId, _id }, { $min: { expiresAt: draft.expiresAt } }, { session });
+      return feedback;
+    });
   }
   if (job.feature === 'chat') {
     const threadId = input.threadId;
     const previous = await history(userId, threadId);
     if (!previous) throw new AppError(404, 'Conversation unavailable.');
-    const { sources, expiresAt } = await retrieve(userId, input.question);
+    const { sources, expiresAt: sourceExpiry } = await retrieve(userId, input.question);
+    const expiresAt = new Date(Math.min(+sourceExpiry, ...previous.slice(-6).map((m) => +m.expiresAt!)));
     let answer: { text: string; sources: Evidence[] } = { text: insufficient, sources: [] };
     if (sources.length) {
       const response = await generate(
@@ -295,7 +300,16 @@ export async function processTask(userId: string, _id: string, model: string, ge
   if (!idea) throw new AppError(404, 'Saved idea not found.');
   const style = await Style.findOne({ userId, ...visible() }).lean();
   const cap = lengths[input.length as keyof typeof lengths];
-  const sourceHash = hash(['script1', model, idea._id, style?.fields, cap, input.regenerate ? _id : null]);
+  const sourceHash = hash([
+    'script2',
+    model,
+    idea._id,
+    idea.expiresAt,
+    style?.expiresAt,
+    style?.fields,
+    cap,
+    input.regenerate ? _id : null,
+  ]);
   const cached = await Script.findOne({ userId, sourceHash, ...visible() }).lean();
   if (cached) return complete(async () => ({ scriptId: cached._id }));
   const draft = await generate(
@@ -392,7 +406,10 @@ async function retrieve(userId: string, question: string) {
       .sort({ score: { $meta: 'textScore' } })
       .limit(4)
       .lean(),
-    InsightModel.find({ userId, status: 'completed', videoId }).sort({ analyzedAt: -1 }).limit(10).lean(),
+    InsightModel.find({ userId, status: 'completed', videoId, ...visible() })
+      .sort({ analyzedAt: -1 })
+      .limit(10)
+      .lean(),
   ]);
   const words = question
     .toLowerCase()
@@ -429,6 +446,7 @@ async function retrieve(userId: string, question: string) {
     month +
       Math.min(
         +channel.fetchedAt,
+        ...items.map((i) => +i.expiresAt! - month),
         ...imports.map((i) => +i.fetchedAt!),
         ...videos.filter((v) => v.transcript?.source === 'youtube').map((v) => +v.transcript!.updatedAt),
       ),

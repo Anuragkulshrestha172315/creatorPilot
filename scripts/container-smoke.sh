@@ -30,3 +30,37 @@ for(const [route,status] of [['/api/v1/health',200],['/api/v1/ready',200],['/api
  console.log(route,res.status);
  if(res.status!==status)process.exit(1);
 }"
+# Exercise real password sessions, authentication boundaries and account deletion.
+docker exec -i -e WEB_HOST="$tag-web" "$tag-api" node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
+import {randomUUID} from 'node:crypto';
+import {UserModel} from './dist/models/User.js';
+await mongoose.connect(process.env.MONGODB_URI);
+const password=randomUUID()+'123Ab';
+const email='fixture@pilot.invalid';
+const row=await UserModel.create({name:'Smoke',email,password,emailVerified:true});
+const origin='http://'+process.env.WEB_HOST+':8080/api/v1/';
+let token;
+async function request(path,method='GET',body,expected=200){
+ const headers={'Content-Type':'application/json'};
+ if(token)headers.Authorization='Bearer '+token;
+ const res=await fetch(origin+path,{method,headers,body:JSON.stringify(body)});
+ const json=await res.json();
+ assert.equal(res.status,expected,path+' '+json.message);
+ return json.data;
+}
+token=(await request('auth/login','POST',{email,password})).accessToken;
+assert.equal((await request('auth/me')).user.email,email);
+await request('account','PATCH',{name:'Updated'});
+assert.equal((await request('account/export')).user.name,'Updated');
+assert.equal((await request('account/usage')).daily,0);
+await request('chat/threads','POST',{title:'Fixture'});
+assert.equal((await request('chat/threads')).length,1);
+await request('account','DELETE',{password:'wrong'},403);
+await request('account','DELETE',{password});
+await request('auth/me','GET',undefined,401);
+assert.equal(await UserModel.exists({_id:row._id}),null);
+await mongoose.disconnect();
+console.log('Verified password login, account API, chat thread and session revocation after deletion.');
+JS

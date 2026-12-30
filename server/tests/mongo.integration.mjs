@@ -58,7 +58,9 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
     text: 'Which microphone?',
     publishedAt: now,
   });
+  const sourceExpiry = new Date(Date.now() + 3600000);
   await models.Insight.create({
+    expiresAt: sourceExpiry,
     ...ref,
     status: 'completed',
     sourceVersion: '1',
@@ -76,6 +78,7 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
     questions,
   } = await dao.ideas(userId, true);
   assert.equal(idea.count, 1);
+  assert.equal(+idea.expiresAt, +sourceExpiry);
   assert.equal(questions.length, 1);
   assert.equal(await dao.changeIdea(other, idea._id, 'saved'), null);
   await dao.changeIdea(userId, idea._id, 'saved');
@@ -94,6 +97,7 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
   const { scriptId } = await run('draft', args);
   assert.equal(String((await run('draft', args)).scriptId), String(scriptId));
   assert.equal(await dao.script(other, scriptId), null);
+  assert.equal(+(await dao.script(userId, scriptId)).expiresAt, +sourceExpiry);
   for (let i = 0; i < 23; i++) await dao.saveScript(userId, scriptId, 'Revision ' + i);
   assert.equal((await dao.revisions(userId, scriptId)).length, 20);
   assert.equal((await dao.revisions(other, scriptId)).length, 0);

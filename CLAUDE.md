@@ -343,3 +343,7 @@ Production Docker targets built locally. Readiness checks Mongo and Redis. Draft
 ### Verify Google sign-in and exercise production containers
 
 69 tests passed, plus Mongo identity linking, password preservation, duplicate account and isolation checks. Both production images ran on an internal network. Nginx checks passed for readiness, health, Google config, protected API denials, dashboard deep link and draft legal pages. Google browser consent still needs a registered test client. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Propagate source expiry and verify account lifecycle through Nginx
+
+70 tests passed. Mongo fixtures verified expiry propagation to ideas and scripts. Reanalyze older insights lacking expiry metadata. The isolated production smoke test now verifies password login, authenticated export, chat creation, wrong-password denial, account deletion and immediate access revocation. Chrome layout and keyboard checks repeated successfully. Set TRUSTED_PROXY_HOPS for the verified ingress topology. Server tests with Redis, both typechecks and builds, and diff check passed.

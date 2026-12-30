@@ -125,7 +125,11 @@ export const createInsightsController = ({
 
     const lockId = createLockId();
     const jobId = `insight-analysis-${lockId}`;
-    await dao.setInsightJob(userId, videoId, sourceVersion, jobId, now());
+    const expiresAt = new Date(CHANNEL_DATA_MAX_AGE_MS + Math.min(
+      +importState.fetchedAt,
+      transcript?.source === 'youtube' ? +transcript.updatedAt : +importState.fetchedAt,
+    ));
+    await dao.setInsightJob(userId, videoId, sourceVersion, jobId, now(), expiresAt);
 
     if (cleaned.length === 0) {
       await dao.failInsightJob(userId, videoId, jobId, 'no-comments', 'No usable comments are available for analysis.', false, 0);

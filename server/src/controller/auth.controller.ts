@@ -1,3 +1,7 @@
+import { createIdentityVerifier } from '../services/googleIdentity.service.js';
+import { comparePassword } from '../utils/password.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { classifyRefreshToken } from '../utils/refreshTokenState.js';
 import type { RequestHandler } from 'express';
 import * as userDao from '../dao/user.dao.js';
 import { env } from '../config/env.js';
@@ -22,13 +26,7 @@ import {
   tokenHashesMatch,
   verifyRefreshToken,
 } from '../utils/authTokens.js';
-import { classifyRefreshToken } from '../utils/refreshTokenState.js';
-import { asyncHandler } from '../utils/asyncHandler.js';
-import { comparePassword } from '../utils/password.js';
-import {
-  sendPasswordResetEmail,
-  sendVerificationEmail,
-} from '../services/email.service.js';
+import { sendPasswordResetEmail, sendVerificationEmail } from '../services/email.service.js';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
@@ -107,91 +105,78 @@ const respondWithRefreshedSession = (
 };
 
 /** Registers an account and sends its verification link without creating a session. */
-export const register: RequestHandler = asyncHandler<
-  ParamsDictionary,
-  unknown,
-  RegisterBody
->(async (req, res) => {
-  const { name, email, password } = req.body;
-  const user = await userDao.createUser({ name, email, password });
-  const verificationToken = createSingleUseToken();
-
-  await userDao.setEmailVerificationToken(
-    user.id,
-    verificationToken.hash,
-    new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),
-  );
-  await sendVerificationEmail(user.email, verificationToken.token);
-
-  res.status(201).json(
-    apiResponse({
-      message: 'Account created. Check your email to verify your address.',
-      data: { user },
-    }),
-  );
-});
-
-/** Verifies an address using and consuming a single-use token. */
-export const verifyEmail: RequestHandler = asyncHandler<
-  ParamsDictionary,
-  unknown,
-  TokenBody
->(async (req, res) => {
-  const { token } = req.body;
-  const user = await userDao.verifyEmailToken(hashToken(token), new Date());
-
-  if (!user) {
-    throw new AppError(400, 'This verification link is invalid or expired.');
-  }
-
-  res.status(200).json(
-    apiResponse({
-      message: 'Email verified. You can now log in.',
-      data: { user },
-    }),
-  );
-});
-
-/** Resends verification email while keeping the response generic for every address. */
-export const resendVerification: RequestHandler = asyncHandler<
-  ParamsDictionary,
-  unknown,
-  EmailBody
->(async (req, res) => {
-  const { email } = req.body;
-  const user = await userDao.findByEmail(email);
-
-  if (user && !user.emailVerified) {
+export const register: RequestHandler = asyncHandler<ParamsDictionary, unknown, RegisterBody>(
+  async (req, res) => {
+    const { name, email, password } = req.body;
+    const user = await userDao.createUser({ name, email, password });
     const verificationToken = createSingleUseToken();
+
     await userDao.setEmailVerificationToken(
       user.id,
       verificationToken.hash,
       new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),
     );
     await sendVerificationEmail(user.email, verificationToken.token);
-  }
 
-  res.status(200).json(
-    apiResponse({
-      message: 'If that account needs verification, an email will be sent.',
-      data: {},
-    }),
-  );
-});
+    res.status(201).json(
+      apiResponse({
+        message: 'Account created. Check your email to verify your address.',
+        data: { user },
+      }),
+    );
+  },
+);
+
+/** Verifies an address using and consuming a single-use token. */
+export const verifyEmail: RequestHandler = asyncHandler<ParamsDictionary, unknown, TokenBody>(
+  async (req, res) => {
+    const { token } = req.body;
+    const user = await userDao.verifyEmailToken(hashToken(token), new Date());
+
+    if (!user) {
+      throw new AppError(400, 'This verification link is invalid or expired.');
+    }
+
+    res.status(200).json(
+      apiResponse({
+        message: 'Email verified. You can now log in.',
+        data: { user },
+      }),
+    );
+  },
+);
+
+/** Resends verification email while keeping the response generic for every address. */
+export const resendVerification: RequestHandler = asyncHandler<ParamsDictionary, unknown, EmailBody>(
+  async (req, res) => {
+    const { email } = req.body;
+    const user = await userDao.findByEmail(email);
+
+    if (user && !user.emailVerified) {
+      const verificationToken = createSingleUseToken();
+      await userDao.setEmailVerificationToken(
+        user.id,
+        verificationToken.hash,
+        new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS),
+      );
+      await sendVerificationEmail(user.email, verificationToken.token);
+    }
+
+    res.status(200).json(
+      apiResponse({
+        message: 'If that account needs verification, an email will be sent.',
+        data: {},
+      }),
+    );
+  },
+);
 
 /** Authenticates a verified account and creates a rotated refresh session. */
-export const login: RequestHandler = asyncHandler<
-  ParamsDictionary,
-  unknown,
-  LoginBody
->(async (req, res) => {
+export const login: RequestHandler = asyncHandler<ParamsDictionary, unknown, LoginBody>(async (req, res) => {
   const { email, password } = req.body;
   const loginUser = await userDao.findByEmailForLogin(email);
 
-  if (
-    !loginUser?.passwordHash ||
-    !(await comparePassword(password, loginUser.passwordHash))
-  ) {
+  if (!loginUser?.passwordHash || !(await comparePassword(password, loginUser.passwordHash))) {
     throw new AppError(401, 'Invalid credentials');
   }
 
@@ -278,12 +263,7 @@ export const refresh: RequestHandler = asyncHandler(async (req, res) => {
         throw new AppError(401, 'Refresh session is invalid or expired.');
       }
 
-      respondWithRefreshedSession(
-        session,
-        currentRefresh.token,
-        currentRefresh.expiresAt,
-        res,
-      );
+      respondWithRefreshedSession(session, currentRefresh.token, currentRefresh.expiresAt, res);
       return;
     }
 
@@ -347,63 +327,58 @@ export const me: RequestHandler = asyncHandler(async (req, res) => {
 });
 
 /** Sends a password-reset link without disclosing whether an account exists. */
-export const forgotPassword: RequestHandler = asyncHandler<
-  ParamsDictionary,
-  unknown,
-  EmailBody
->(async (req, res) => {
-  const { email } = req.body;
-  const user = await userDao.findByEmail(email);
+export const forgotPassword: RequestHandler = asyncHandler<ParamsDictionary, unknown, EmailBody>(
+  async (req, res) => {
+    const { email } = req.body;
+    const user = await userDao.findByEmail(email);
 
-  if (user) {
-    const resetToken = createSingleUseToken();
-    await userDao.setPasswordResetToken(
-      user.id,
-      resetToken.hash,
-      new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+    if (user) {
+      const resetToken = createSingleUseToken();
+      await userDao.setPasswordResetToken(
+        user.id,
+        resetToken.hash,
+        new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+      );
+      await sendPasswordResetEmail(user.email, resetToken.token);
+    }
+
+    res.status(200).json(
+      apiResponse({
+        message: 'If an account exists for that email, a reset link will be sent.',
+        data: {},
+      }),
     );
-    await sendPasswordResetEmail(user.email, resetToken.token);
-  }
-
-  res.status(200).json(
-    apiResponse({
-      message: 'If an account exists for that email, a reset link will be sent.',
-      data: {},
-    }),
-  );
-});
+  },
+);
 
 /** Changes the password, verifies the email, and ends existing sessions. */
-export const resetPassword: RequestHandler = asyncHandler<
-  ParamsDictionary,
-  unknown,
-  ResetPasswordBody
->(async (req, res) => {
-  const { token, password } = req.body;
-  const user = await userDao.resetPasswordWithToken(hashToken(token), password, new Date());
+export const resetPassword: RequestHandler = asyncHandler<ParamsDictionary, unknown, ResetPasswordBody>(
+  async (req, res) => {
+    const { token, password } = req.body;
+    const user = await userDao.resetPasswordWithToken(hashToken(token), password, new Date());
 
-  if (!user) {
-    throw new AppError(400, 'This password-reset link is invalid or expired.');
-  }
+    if (!user) {
+      throw new AppError(400, 'This password-reset link is invalid or expired.');
+    }
 
-  clearRefreshCookie(res);
-  res.status(200).json(
-    apiResponse({
-      message: 'Password reset. You can now log in.',
-      data: { user },
-    }),
-  );
-});
+    clearRefreshCookie(res);
+    res.status(200).json(
+      apiResponse({
+        message: 'Password reset. You can now log in.',
+        data: { user },
+      }),
+    );
+  },
+);
 
-import { createIdentityVerifier } from '../services/googleIdentity.service.js';
 const googleClientId = process.env.GOOGLE_SIGN_IN_CLIENT_ID?.trim() ?? '';
 const verifyGoogle = createIdentityVerifier(googleClientId);
-export const googleConfig: RequestHandler = (_req,res) => {
-  res.json(apiResponse({message:'Sign-in options.',data:{clientId:googleClientId}}));
+export const googleConfig: RequestHandler = (_req, res) => {
+  res.json(apiResponse({ message: 'Sign-in options.', data: { clientId: googleClientId } }));
 };
-export const googleLogin = asyncHandler(async (req,res)=>{
-  const credential=(req.body as {credential?:unknown})?.credential;
-  const account=await userDao.googleAccount(await verifyGoogle(credential));
-  const data=await issueSession(account.user,account.sessionVersion,res);
-  res.json(apiResponse({message:'Login successful.',data}));
+export const googleLogin = asyncHandler(async (req, res) => {
+  const credential = (req.body as { credential?: unknown })?.credential;
+  const account = await userDao.googleAccount(await verifyGoogle(credential));
+  const data = await issueSession(account.user, account.sessionVersion, res);
+  res.json(apiResponse({ message: 'Login successful.', data }));
 });

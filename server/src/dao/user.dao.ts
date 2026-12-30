@@ -1,3 +1,4 @@
+import { AppError } from '../utils/AppError.js';
 import { UserModel } from '../models/User.js';
 import type {
   LoginUser,
@@ -17,9 +18,11 @@ const toPublicUser = (user: UserDocument): PublicUser => ({
 });
 
 /** Creates an account; the model hashes its password in the save hook. */
-export const createUser = async (
-  input: { name: string; email: string; password: string },
-): Promise<PublicUser> => {
+export const createUser = async (input: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<PublicUser> => {
   const user = new UserModel(input);
   await user.save();
   return toPublicUser(user);
@@ -78,9 +81,7 @@ export const findByIdForRefresh = async (userId: string): Promise<RefreshSession
 };
 
 /** Loads the current session version used to revoke access tokens. */
-export const findByIdForAuthentication = async (
-  userId: string,
-): Promise<AuthSessionUser | null> => {
+export const findByIdForAuthentication = async (userId: string): Promise<AuthSessionUser | null> => {
   const user = await UserModel.findById(userId).select('_id email emailVerified sessionVersion').exec();
 
   if (!user) {
@@ -113,10 +114,7 @@ export const setEmailVerificationToken = async (
 };
 
 /** Verifies an address and consumes its one-time token atomically. */
-export const verifyEmailToken = async (
-  tokenHash: string,
-  now: Date,
-): Promise<PublicUser | null> => {
+export const verifyEmailToken = async (tokenHash: string, now: Date): Promise<PublicUser | null> => {
   const user = await UserModel.findOneAndUpdate(
     {
       emailVerificationTokenHash: tokenHash,
@@ -267,18 +265,35 @@ export const clearRefreshSession = async (userId: string): Promise<void> => {
   ).exec();
 };
 
-import { AppError } from '../utils/AppError.js';
-export async function googleAccount(identity:{email:string,name:string,googleId:string,authoritative:boolean}){
- const {email,name,googleId}=identity;
- const linked=await UserModel.findOne({googleId,email,emailVerified:true});
- if(linked)return {user:toPublicUser(linked),sessionVersion:linked.sessionVersion};
- const existing=await UserModel.findOne({email}).select('+googleId');
- if(existing&&(!identity.authoritative||!existing.emailVerified||existing.googleId&&existing.googleId!==googleId))
-   throw new AppError(403,'Sign in with your existing email and password.');
- const user=existing?await UserModel.findOneAndUpdate(
-   {_id:existing._id,email,emailVerified:true,$or:[{googleId:{$exists:false}},{googleId}]},
-   {$set:{googleId}},{returnDocument:'after'})
-   :await UserModel.create({email,name,googleId,emailVerified:true});
- if(!user)throw new AppError(409,'Account changed. Please retry.');
- return {user:toPublicUser(user),sessionVersion:user.sessionVersion};
+export async function googleAccount(identity: {
+  email: string;
+  name: string;
+  googleId: string;
+  authoritative: boolean;
+}) {
+  const { email, name, googleId } = identity;
+  const linked = await UserModel.findOne({ googleId, email, emailVerified: true });
+  if (linked) return { user: toPublicUser(linked), sessionVersion: linked.sessionVersion };
+  const existing = await UserModel.findOne({ email }).select('+googleId');
+  if (
+    existing &&
+    (!identity.authoritative ||
+      !existing.emailVerified ||
+      (existing.googleId && existing.googleId !== googleId))
+  )
+    throw new AppError(403, 'Sign in with your existing email and password.');
+  const user = existing
+    ? await UserModel.findOneAndUpdate(
+        {
+          _id: existing._id,
+          email,
+          emailVerified: true,
+          $or: [{ googleId: { $exists: false } }, { googleId }],
+        },
+        { $set: { googleId } },
+        { returnDocument: 'after' },
+      )
+    : await UserModel.create({ email, name, googleId, emailVerified: true });
+  if (!user) throw new AppError(409, 'Account changed. Please retry.');
+  return { user: toPublicUser(user), sessionVersion: user.sessionVersion };
 }

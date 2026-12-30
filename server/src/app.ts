@@ -12,6 +12,9 @@ import { notFoundMiddleware } from './middleware/notFound.middleware.js';
 
 export const app = express();
 
+const proxyHops = Number(process.env.TRUSTED_PROXY_HOPS ?? 0);
+if (!Number.isInteger(proxyHops) || proxyHops < 0 || proxyHops > 5) throw new Error('Invalid proxy count.');
+if (proxyHops) app.set('trust proxy', proxyHops);
 app.use(helmet());
 app.use(
   cors({

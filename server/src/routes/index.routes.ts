@@ -1,3 +1,4 @@
+import { ready } from '../controller/readiness.controller.js';
 import { Router } from 'express';
 import { getHealth } from '../controller/health.controller.js';
 import { authRouter } from './auth.routes.js';
@@ -39,5 +40,4 @@ indexRouter.patch(
 );
 indexRouter.delete('/account', createUserRateLimiter(5), account.erase);
 indexRouter.use('/billing', billingRouter);
-import {ready} from '../controller/readiness.controller.js';
-indexRouter.get('/ready',ready);
+indexRouter.get('/ready', ready);

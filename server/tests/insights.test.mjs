@@ -239,3 +239,17 @@ test('expired comment imports suppress insight excerpts and prevent provider cal
  assert.equal((await invoke(controller.getStatus,req)).body.data.status,'not-analyzed');
  assert.equal((await invoke(controller.analyze,req)).error.statusCode,409);
 });
+
+test('a caption expiring before comments bounds the lifetime of an insight',async()=>{
+ const now=new Date('2026-12-30T12:00:00Z');
+ const captionDate=new Date('2026-12-02T00:00:00Z');
+ let expiry;
+ const controller=createInsightsController({
+  dao:baseDao({findTranscriptForVideo:async()=>({text:'spoken text',updatedAt:captionDate,source:'youtube'}),
+   setInsightJob:async(...args)=>{expiry=args.at(-1)}}),
+  jobs:{enqueueInsightAnalysis:async()=>{}},geminiConfigured:true,now:()=>now
+ });
+ const result=await invoke(controller.analyze,{authUser:{id:'user-a'},params:{videoId:'video_0000001'}});
+ assert.equal(result.statusCode,202);
+ assert.equal(+expiry,+captionDate+30*86400000);
+});
