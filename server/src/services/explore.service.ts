@@ -88,6 +88,18 @@ export function createExplorer(apiKey: string | null, fetchImpl = fetch) {
     if (!row) throw new AppError(404, 'Channel not found.');
     return row;
   }
+  const popular = () =>
+    read('videos', {
+      part: 'snippet,statistics,contentDetails',
+      chart: 'mostPopular',
+      regionCode,
+      maxResults: '50',
+    });
+  async function feed() {
+    return getItems(await popular())
+      .map((row) => mapVideo(row, '', ''))
+      .filter((v) => v != null);
+  }
   async function find(q: string) {
     const parsed = parseYouTubeChannelLink(q);
     if (parsed || q.startsWith('@') || channelPattern.test(q)) {
@@ -99,9 +111,7 @@ export function createExplorer(apiKey: string | null, fetchImpl = fetch) {
     }
     if (q.includes('://')) throw new AppError(400, 'Use a YouTube @handle or channel URL.');
     const rows = getItems(
-      q
-        ? await read('search', { part: 'snippet', type: 'channel', q, maxResults: '12' })
-        : await read('videos', { part: 'snippet', chart: 'mostPopular', regionCode, maxResults: '50' }),
+      q ? await read('search', { part: 'snippet', type: 'channel', q, maxResults: '12' }) : await popular(),
     );
     const ids = [
       ...new Set(
@@ -155,6 +165,13 @@ export function createExplorer(apiKey: string | null, fetchImpl = fetch) {
     const rows = getItems(data).flatMap((row) => mapCommentThread(row, id, v.snippet.channelId) ?? []);
     return { comments: rows, ...audience(rows), next: next(data) };
   }
-  return { find, channel: async (id: string) => channelCard(await channel(id)), uploads, video, comments };
+  return {
+    feed,
+    find,
+    channel: async (id: string) => channelCard(await channel(id)),
+    uploads,
+    video,
+    comments,
+  };
 }
 export type Explorer = ReturnType<typeof createExplorer>;

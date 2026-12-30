@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { useStudio } from '../services/studioApi';
 import { useAppSelector } from '../store/hooks';
-import { Editor, Style } from '../pages/ScriptsPage';
+import { Editor, Style } from './Editor';
 import { date, Icon, Login } from './UI';
-import '../components/dashboard/dashboard.css';
+import './forms.css';
 
 type Draft = { _id: string; title: string; updatedAt: string };
 export function Composer({ videoId, page, ids }: { videoId?: string; page?: string; ids?: string[] }) {

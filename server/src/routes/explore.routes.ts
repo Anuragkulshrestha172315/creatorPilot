@@ -31,6 +31,7 @@ exploreRouter.get(
   (req, res, next) => (req.query.sort === 'top' ? search(req, res, next) : next()),
   c.uploads,
 );
+exploreRouter.get('/videos', c.feed);
 exploreRouter.get('/videos/:id', c.video);
 exploreRouter.get('/videos/:id/comments', c.comments);
 exploreRouter.post('/videos/:id/review', authenticate, createUserRateLimiter(15), c.review);

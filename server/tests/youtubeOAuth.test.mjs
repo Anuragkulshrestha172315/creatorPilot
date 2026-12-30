@@ -226,7 +226,7 @@ test('OAuth callback binds the token to its state user and rejects a different o
   const state = createYouTubeOAuthState('user-a', stateSecret, now);
   const result = await invoke(controller.callback, { query: { state, code: 'code' } });
 
-  assert.equal(result.location, 'http://localhost:5173/dashboard/settings?youtubeOAuth=channel-mismatch');
+  assert.equal(result.location, 'http://localhost:5173/profile?youtubeOAuth=channel-mismatch');
   assert.equal(revoked, true);
   assert.equal(savedFor, undefined);
 });
@@ -241,7 +241,7 @@ test('OAuth callback saves encrypted credentials for the state user after channe
   const state = createYouTubeOAuthState('user-a', stateSecret, now);
   const result = await invoke(controller.callback, { query: { state, code: 'code' } });
 
-  assert.equal(result.location, 'http://localhost:5173/dashboard/settings?youtubeOAuth=connected');
+  assert.equal(result.location, 'http://localhost:5173/profile?youtubeOAuth=connected');
   assert.equal(saved[0], 'user-a');
   assert.equal(saved[1], connectedChannel.channel.id);
   assert.notEqual(saved[2], 'plain-refresh-token');
@@ -263,7 +263,7 @@ test('OAuth callback reports permission denial without calling Google token APIs
     query: { state, error: 'access_denied' },
   });
 
-  assert.equal(result.location, 'http://localhost:5173/dashboard/settings?youtubeOAuth=permission-denied');
+  assert.equal(result.location, 'http://localhost:5173/profile?youtubeOAuth=permission-denied');
   assert.equal(googleCalled, false);
 });
 

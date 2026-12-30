@@ -25,6 +25,9 @@ const authSlice = createSlice({
       state.initialized = true;
       state.initializationError = null;
     },
+    updateName: (state, action: PayloadAction<{ id: string; name: string }>) => {
+      if (state.user?.id === action.payload.id) state.user.name = action.payload.name;
+    },
     clearCredentials: (state) => {
       state.accessToken = null;
       state.user = null;
@@ -39,10 +42,6 @@ const authSlice = createSlice({
   },
 });
 
-export const {
-  clearCredentials,
-  setAuthInitialized,
-  setCredentials,
-  setInitializationError,
-} = authSlice.actions;
+export const { updateName, clearCredentials, setAuthInitialized, setCredentials, setInitializationError } =
+  authSlice.actions;
 export default authSlice.reducer;

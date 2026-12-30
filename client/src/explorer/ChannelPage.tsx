@@ -1,3 +1,4 @@
+import { SaveButton } from './SaveButton';
 import { OwnerAnalytics } from './Owner';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -5,7 +6,7 @@ import { explorer, type Snapshot } from './api';
 import { Chart, count, date, duration, full, Icon, Pager, Portrait, Status, thumb } from './UI';
 import type { Video } from '../types/youtube';
 
-function VideoCard({ video: v }: { video: Video }) {
+export function VideoCard({ video: v }: { video: Video }) {
   const image = v.snippet.thumbnails?.maxres?.url || thumb(v.snippet.thumbnails);
   return (
     <Link to={'/video/' + v.id} className="xp-video">
@@ -117,8 +118,8 @@ function Growth({ history }: { history: Snapshot[] }) {
         />
       ) : (
         <p>
-          First public snapshot recorded. Visit on another day to see changes. Channel owners can view
-          historical growth in <Link to="/mine">My YouTube</Link>.
+          First public snapshot recorded. Visit on another day to see changes. Sign in as the owner to explore
+          historical growth.
         </p>
       )}
     </section>
@@ -132,7 +133,7 @@ export default function ChannelPage() {
   const { channel: c } = data;
   return (
     <>
-      <Link className="xp-back" to="/">
+      <Link className="xp-back" to="/?tab=channels">
         <Icon name="back" />
         Discover channels
       </Link>
@@ -144,6 +145,7 @@ export default function ChannelPage() {
           <Portrait title={c.snippet.title} url={thumb(c.snippet.thumbnails)} />
           <div>
             <h1>{c.snippet.title}</h1>
+            <SaveButton id={id} kind="channel" />
             <p>
               {[
                 c.snippet.customUrl,

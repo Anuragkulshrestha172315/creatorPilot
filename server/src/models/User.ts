@@ -4,6 +4,9 @@ import { hashPassword } from '../utils/password.js';
 
 const userSchema = new Schema<UserRecord>(
   {
+    bio: { type: String, maxlength: 400 },
+    niche: { type: String, maxlength: 80 },
+    saved: { type: [String], default: undefined },
     name: { type: String, required: true, trim: true, maxlength: 100 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, select: false },

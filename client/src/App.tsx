@@ -2,8 +2,6 @@ import LegalPage from './pages/LegalPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards';
 import CheckEmailPage from './pages/CheckEmailPage';
-import DashboardLayout from './components/dashboard/DashboardLayout';
-import DashboardPage from './pages/DashboardPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import { Discover, Explorer } from './explorer/Explorer';
 import ChannelPage from './explorer/ChannelPage';
@@ -14,15 +12,8 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
-import VideoDetailPage from './pages/VideoDetailPage';
-import VideosPage from './pages/VideosPage';
-import SettingsPage from './pages/SettingsPage';
-import ProfilePage from './pages/ProfilePage';
-import InsightsPage from './pages/InsightsPage';
-
-import IdeasPage from './pages/IdeasPage';
-import ScriptsPage from './pages/ScriptsPage';
-import ChatPage from './pages/ChatPage';
+import Profile from './explorer/Profile';
+import { Saved } from './explorer/Saved';
 export default function App() {
   return (
     <Routes>
@@ -32,7 +23,11 @@ export default function App() {
         <Route index element={<Discover />} />
         <Route path="channel/:id" element={<ChannelPage />} />
         <Route path="video/:id" element={<VideoPage />} />
-        <Route path="mine" element={<Owner />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="mine" element={<Owner />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="saved" element={<Saved />} />
+        </Route>
         <Route path="scripts/:id?" element={<Writing />} />
       </Route>
       <Route element={<GuestRoute />}>
@@ -42,19 +37,6 @@ export default function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-      </Route>
-      <Route element={<ProtectedRoute />}>
-        <Route path="/dashboard" element={<DashboardLayout />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="videos" element={<VideosPage />} />
-          <Route path="videos/:videoId" element={<VideoDetailPage />} />
-          <Route path="ideas" element={<IdeasPage />} />
-          <Route path="scripts" element={<ScriptsPage />} />
-          <Route path="chat" element={<ChatPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="profile" element={<ProfilePage />} />
-          <Route path="insights" element={<InsightsPage />} />
-        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

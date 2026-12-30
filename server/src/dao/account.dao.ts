@@ -28,7 +28,7 @@ export function checkLimits(
     (caps.monthly !== null && counts.monthly >= caps.monthly) ||
     (feature === 'chat' && caps.chat !== null && counts.chat >= caps.chat)
   )
-    throw new AppError(429, 'Usage limit reached. Check Settings for your allowance.');
+    throw new AppError(429, 'Usage limit reached. Check Profile for your allowance.');
 }
 export async function usage(userId: string, session: mongoose.ClientSession | null = null) {
   const now = new Date();
@@ -62,10 +62,23 @@ export const reserve = (userId: string, feature: string, model: string) =>
     return async (ok: boolean, tokensIn = 0, tokensOut = 0) =>
       Usage.updateOne({ userId, _id: event._id }, { ok, tokensIn, tokensOut });
   });
-export const rename = (userId: string, name: string) =>
-  UserModel.findByIdAndUpdate(userId, { name }, { returnDocument: 'after', runValidators: true })
-    .select('name')
+const fields = 'name bio niche saved';
+export const profile = (userId: string) => UserModel.findById(userId, fields).lean();
+export const rename = (userId: string, name: string, bio?: string, niche?: string) =>
+  UserModel.findByIdAndUpdate(userId, { name, bio, niche }, { returnDocument: 'after', runValidators: true })
+    .select(fields)
     .lean();
+export async function bookmark(userId: string, id: string, save: boolean) {
+  const result = await UserModel.findOneAndUpdate(
+    save ? { _id: userId, $or: [{ saved: id }, { 'saved.99': { $exists: false } }] } : { _id: userId },
+    save ? { $addToSet: { saved: id } } : { $pull: { saved: id } },
+    { returnDocument: 'after' },
+  )
+    .select('saved')
+    .lean();
+  if (!result) throw new AppError(409, 'Your library holds 100 items. Remove one before saving another.');
+  return result;
+}
 export async function confirm(userId: string, password: unknown) {
   const user = await UserModel.findById(userId).select('+password').lean();
   if (
@@ -102,7 +115,7 @@ export const erase = (userId: string, password: string) =>
   });
 export async function exportAccount(userId: string) {
   const result: Record<string, unknown> = {
-    user: await UserModel.findById(userId, 'name email emailVerified createdAt').lean(),
+    user: await UserModel.findById(userId, 'name bio niche saved email emailVerified createdAt').lean(),
   };
   const current = await ChannelModel.exists({ userId, fetchedAt: fresh() });
   const videos = await CommentImportModel.distinct('videoId', { userId, fetchedAt: fresh() });

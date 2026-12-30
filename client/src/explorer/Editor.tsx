@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { PageHeading } from '../components/dashboard/DashboardUI';
-import { Evidence, useStudio, type Source, type Ideas } from '../services/studioApi';
+import { Evidence, useStudio, type Source } from '../services/studioApi';
 type Profile = {
   profile: { fields: Record<string, string> } | null;
   videos: { videoId: string; snippet: { title: string } }[];
@@ -161,66 +160,5 @@ export function Editor({ id }: { id: string }) {
       </button>
       {status}
     </article>
-  );
-}
-export default function ScriptsPage() {
-  const { data: ideas, status: ideaStatus } = useStudio<Ideas>('ideas');
-  const { data, busy, act, status, output } = useStudio<Draft[]>('scripts');
-  const [id, setId] = useState('');
-  const [ideaId, setIdea] = useState('');
-  const [length, setLength] = useState('medium');
-  const saved = ideas?.ideas.filter((x) => x.state === 'saved');
-  return (
-    <div className="studio">
-      <PageHeading title="Scripts" />
-      <Style />
-      {ideaStatus}
-      <article>
-        <h2>New draft</h2>
-        <label>
-          Saved idea
-          <select value={ideaId} onChange={(e) => setIdea(e.target.value)}>
-            <option value="">Choose a saved idea</option>
-            {saved?.map((i) => (
-              <option key={i._id} value={i._id}>
-                {i.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Length
-          <select value={length} onChange={(e) => setLength(e.target.value)}>
-            {['short', 'medium', 'long'].map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
-        </label>
-        {[false, true].map((regenerate) => (
-          <button
-            data-switch
-            key={String(regenerate)}
-            disabled={busy || !ideaId}
-            onClick={() => {
-              setId('');
-              void act('scripts', 'POST', { ideaId, length, regenerate });
-            }}
-          >
-            {regenerate ? 'Regenerate as new draft' : 'Generate script'}
-          </button>
-        ))}
-        {status}
-      </article>
-      <h2>Draft library</h2>
-      {!data?.length && <p>No drafts yet. Save an idea to begin.</p>}
-      {data?.map((d) => (
-        <button data-switch className="quiet" key={d._id} onClick={() => setId(d._id)}>
-          {d.title}
-        </button>
-      ))}
-      {(id || output.scriptId) && data?.some((d) => d._id === (id || output.scriptId)) && (
-        <Editor key={id || output.scriptId} id={id || output.scriptId} />
-      )}
-    </div>
   );
 }

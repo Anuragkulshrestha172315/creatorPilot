@@ -78,7 +78,7 @@ export const createYouTubeOAuthController = ({
   };
 
   const settingsRedirect = (outcome: string): string => {
-    const url = new URL('/dashboard/settings', clientUrl);
+    const url = new URL('/profile', clientUrl);
     url.searchParams.set('youtubeOAuth', outcome);
     return url.toString();
   };

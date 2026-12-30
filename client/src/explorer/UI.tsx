@@ -19,6 +19,7 @@ export function duration(s: number | null) {
     .join(':');
 }
 const paths = {
+  bookmark: 'M5 3h14v18l-7-5-7 5z',
   search: 'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
   discover: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M16 8l-2.5 5.5L8 16l2.5-5.5z',
   channel: 'M3 6h18v14H3z M7 3h10 M10 10l5 3-5 3z',

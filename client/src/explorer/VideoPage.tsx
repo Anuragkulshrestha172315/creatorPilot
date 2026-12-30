@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SaveButton } from './SaveButton';
 import { OwnerAnalytics } from './Owner';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { explorer, type Analysis } from './api';
@@ -190,6 +191,7 @@ export default function VideoPage() {
         />
         <div className="xp-box">
           <h2>{v.snippet.title}</h2>
+          <SaveButton id={id} kind="video" />
           <p>
             {date(v.snippet.publishedAt)} · {duration(v.contentDetails.durationSeconds) || 'Live or upcoming'}
           </p>

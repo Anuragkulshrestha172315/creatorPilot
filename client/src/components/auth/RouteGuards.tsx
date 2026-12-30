@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useOutletContext, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../../store/hooks';
 
 function AuthLoading({ retryRequired = false }: { retryRequired?: boolean }) {
@@ -13,6 +13,7 @@ function AuthLoading({ retryRequired = false }: { retryRequired?: boolean }) {
 
 export function ProtectedRoute() {
   const { accessToken, initialized, initializationError } = useAppSelector((state) => state.auth);
+  const context = useOutletContext();
   const location = useLocation();
 
   if (!initialized) {
@@ -27,13 +28,13 @@ export function ProtectedRoute() {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  return <Outlet />;
+  return <Outlet context={context} />;
 }
 
 export function GuestRoute() {
   const { from, resume } = useLocation().state ?? {};
   const destination =
-    typeof from === 'string' && /^\/(?:mine|scripts|video|channel|dashboard)(?:\/|$)/.test(from)
+    typeof from === 'string' && /^\/(?:mine|scripts|video|channel|profile|saved)(?:\/|$)/.test(from)
       ? from
       : '/mine';
   const { accessToken, initialized, initializationError } = useAppSelector((state) => state.auth);

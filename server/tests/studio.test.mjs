@@ -118,3 +118,34 @@ test('password confirmation precedes deletion and ignores supplied owner ID', as
   );
   assert.deepEqual(events, ['other']);
 });
+
+test('profile edits and bookmarks validate the payload and use the authenticated account', async () => {
+  const calls = [];
+  const record = async (...args) => {
+    calls.push(args);
+    return {};
+  };
+  const c = createAccountController({ dao: { rename: record, bookmark: record } });
+  const invoke = (fn, body) =>
+    new Promise((resolve, reject) =>
+      fn(
+        { authUser: { id: 'owner' }, body: { userId: 'other', ...body } },
+        {
+          status() {
+            return this;
+          },
+          json: resolve,
+        },
+        reject,
+      ),
+    );
+  await invoke(c.rename, { name: ' Pilot ', bio: 'Creator', niche: 'Video', email: 'other@example.test' });
+  await invoke(c.bookmark, { id: 'abcdefghijk', save: true });
+  await assert.rejects(invoke(c.rename, { name: 'Pilot', bio: 'x'.repeat(401) }), /length/);
+  await assert.rejects(invoke(c.bookmark, { id: 'invalid', save: true }), /bookmark/);
+  await assert.rejects(invoke(c.bookmark, { id: 'abcdefghijk', save: 'false' }), /bookmark/);
+  assert.deepEqual(calls, [
+    ['owner', 'Pilot', 'Creator', 'Video'],
+    ['owner', 'abcdefghijk', true],
+  ]);
+});

@@ -30,6 +30,9 @@ test('guest discovery, hidden subscribers, uploads, top search and cache use off
       return Response.json({ items: [{ contentDetails: { videoId } }], nextPageToken: 'page2' });
     return Response.json({ items: [video] });
   });
+  const feed = await service.feed();
+  assert.equal(feed[0].statistics.viewCount, 150);
+  assert.equal(feed[0].snippet.channelId, channelId);
   const first = await service.find('');
   assert.equal(first[0].id, channelId);
   assert.equal(first[0].statistics.subscriberCount, null);

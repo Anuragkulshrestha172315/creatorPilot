@@ -1,6 +1,9 @@
 import type { HydratedDocument } from 'mongoose';
 
 export interface UserRecord {
+  bio?: string;
+  niche?: string;
+  saved?: string[];
   name: string;
   email: string;
   password?: string;

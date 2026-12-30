@@ -88,17 +88,3 @@ export function Evidence({ items }: { items: Source[] }) {
     </details>
   );
 }
-export type Ideas = {
-  ideas: {
-    _id: string;
-    title: string;
-    need: string;
-    angle: string;
-    hypothesis: boolean;
-    count: number;
-    coverage: string;
-    state: string;
-    evidence: Source[];
-  }[];
-  questions: { title: string; coverage: string; videoId: string }[];
-};

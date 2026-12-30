@@ -29,6 +29,8 @@ const account = createAccountController({
   cancel: cancelJobs(env.REDIS_URL),
 });
 indexRouter.use('/account', authenticate, createUserRateLimiter(40));
+indexRouter.get('/account', account.profile);
+indexRouter.patch('/account/saved', account.bookmark);
 indexRouter.get('/account/usage', account.usage);
 indexRouter.get('/account/export', createUserRateLimiter(4), account.export);
 indexRouter.patch('/account', account.rename);
@@ -42,4 +44,4 @@ indexRouter.patch(
 indexRouter.delete('/account', createUserRateLimiter(5), account.erase);
 indexRouter.use('/billing', billingRouter);
 indexRouter.get('/ready', ready);
-indexRouter.use('/explore',exploreRouter);
+indexRouter.use('/explore', exploreRouter);

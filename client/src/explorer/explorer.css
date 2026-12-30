@@ -256,6 +256,8 @@
   color: var(--purple);
 }
 .xp-avatar {
+  line-height: 1;
+  font-size: 13px;
   border-radius: 50%;
   overflow: hidden;
   position: relative;
@@ -335,6 +337,8 @@
   aspect-ratio: 6;
 }
 .channel .xp-avatar {
+  line-height: 1;
+  font-size: 13px;
   width: 78px;
   height: 78px;
 }
@@ -606,6 +610,8 @@
     font-size: 22px;
   }
   .channel .xp-avatar {
+    line-height: 1;
+    font-size: 13px;
     width: 52px;
     height: 52px;
   }
@@ -618,8 +624,8 @@
   .channel .xp-numbers > div + div {
     padding-left: 6%;
   }
-  .xp-box.channel .xp-btn {
-    display: none;
+  .xp-box.channel .xp-identity > a {
+    margin-left: auto;
   }
 }
 @media (max-width: 640px) {
@@ -701,4 +707,107 @@
 }
 .xp-brand {
   color: #191b2c;
+}
+.xp-tools,
+.xp-actions,
+.xp-by {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.xp-actions {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.xp-tools select {
+  font-size: 14px;
+}
+.xp-feed {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.xp-feed .xp-video {
+  flex: 1;
+}
+.xp-feed .xp-video :is(h3, p) {
+  margin-inline: 16px;
+}
+.xp-by {
+  color: var(--purple);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 16px 16px;
+  gap: 5px;
+  width: fit-content;
+  max-width: 90%;
+}
+.xp-by:hover {
+  text-decoration: underline;
+}
+.xp-avatar {
+  line-height: 1;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--purple);
+  color: white;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  text-transform: uppercase;
+}
+.xp-avatar.large {
+  width: 64px;
+  height: 64px;
+  font-size: 26px;
+  flex-shrink: 0;
+}
+.xp .xp-profile {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  max-width: none;
+  margin-top: 28px;
+}
+.xp-profile details {
+  border-top: 1px solid var(--edge);
+  padding: 16px 0;
+}
+.xp-profile details:last-of-type summary {
+  color: #aa3038;
+}
+.xp-actions button[aria-pressed='true'] {
+  color: var(--purple);
+  background: #f1edff;
+}
+@media (max-width: 960px) {
+  .xp nav a {
+    padding: 9px;
+  }
+  .xp nav svg {
+    display: none;
+  }
+  .xp .xp-profile {
+    display: block;
+  }
+}
+@media (max-width: 540px) {
+  .xp nav a {
+    padding: 8px 5px;
+  }
+  .xp-head > .xp-btn {
+    padding: 8px 10px;
+  }
+  .xp-tools select {
+    min-width: 0;
+  }
+  .xp-section {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
 }

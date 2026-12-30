@@ -41,6 +41,14 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
   await assert.rejects(googleAccount({ ...identity, googleId: 'different' }));
   const other = String(new mongoose.Types.ObjectId());
   const videoId = 'abcdefghijk';
+  await account.rename(userId, 'Pilot', 'Creator bio', 'Science');
+  await account.rename(userId, 'New Pilot');
+  assert.equal((await account.profile(userId)).bio, 'Creator bio');
+  await Promise.all([account.bookmark(userId, videoId, true), account.bookmark(userId, videoId, true)]);
+  assert.deepEqual((await account.profile(userId)).saved, [videoId]);
+  assert.deepEqual((await account.exportAccount(userId)).user.saved, [videoId]);
+  await account.bookmark(userId, videoId, false);
+  assert.deepEqual((await account.profile(userId)).saved, []);
   const now = new Date();
   const ref = { userId: user._id, videoId };
   await models.Channel.collection.insertOne({ userId: user._id, fetchedAt: now, channelId: 'example' });

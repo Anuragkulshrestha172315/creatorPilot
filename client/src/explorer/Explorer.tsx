@@ -1,3 +1,4 @@
+import { VideoCard } from './ChannelPage';
 import Brand from '../components/Brand';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -26,18 +27,26 @@ export function Explorer() {
               <Icon name="discover" />
               Discover
             </NavLink>
-            <NavLink to="/mine">
-              <Icon name="channel" />
-              My YouTube
-            </NavLink>
+            {user && (
+              <NavLink to="/mine">
+                <Icon name="channel" />
+                My YouTube
+              </NavLink>
+            )}
             <NavLink to="/scripts">
               <Icon name="script" />
               Scripts
             </NavLink>
+            {user && (
+              <NavLink to="/saved">
+                <Icon name="bookmark" />
+                Saved
+              </NavLink>
+            )}
           </nav>
           {user ? (
-            <Link className="xp-btn" to="/dashboard/settings">
-              {user.name.split(' ')[0]} · Settings
+            <Link className="xp-btn" to="/profile">
+              <span aria-hidden="true" className="xp-avatar">{Array.from(user.name)[0]}</span> Profile
             </Link>
           ) : (
             <Login />
@@ -51,12 +60,6 @@ export function Explorer() {
         <span>CreatorPilot · Data from YouTube</span>
         <div>
           <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
-          {user && (
-            <>
-              {' '}
-              · <Link to="/dashboard">Workspace</Link>
-            </>
-          )}
         </div>
       </footer>
     </div>
@@ -76,17 +79,25 @@ export function Discover() {
   const [input, setInput] = useState(q);
   useEffect(() => setInput(q), [q]);
   const navigate = useNavigate();
-  const result = explorer.useDiscoveryQuery(q);
+  const channels = !!q || params.get('tab') === 'channels';
+  const channelResult = explorer.useDiscoveryQuery(q, { skip: !channels });
+  const feed = explorer.useFeedQuery(undefined, { skip: channels });
+  const result = channels ? channelResult : feed;
+  const [sort, setSort] = useState('random');
   const [order, shuffle] = useState(() => shuffled(Array.from({ length: 50 }, (_, i) => i)));
   const [limit, more] = useState(9);
-  const rows = result.currentData?.data ?? [];
-  const items = q ? rows : order.flatMap((i) => rows[i] ?? []);
+  const rows = channelResult.currentData?.data ?? [];
+  const cards = q ? rows : order.flatMap((i) => rows[i] ?? []);
+  const videos = order.flatMap((i) => feed.currentData?.data[i] ?? []);
+  if (sort === 'views') videos.sort((a, b) => (b.statistics.viewCount ?? 0) - (a.statistics.viewCount ?? 0));
+  if (sort === 'latest') videos.sort((a, b) => b.snippet.publishedAt.localeCompare(a.snippet.publishedAt));
+  const total = channels ? cards.length : videos.length;
   return (
     <>
       <div className="xp-intro">
         <div>
-          <h1>Discover channels</h1>
-          <p>Explore YouTube creators, their top videos and what viewers want next.</p>
+          <h1>Discover</h1>
+          <p>Explore popular videos, their creators and what viewers want next.</p>
         </div>
         <form
           className="xp-search"
@@ -119,7 +130,26 @@ export function Discover() {
         </form>
       </div>
       <div className="xp-row xp-section">
-        <h2>{q ? 'Results for “' + q + '”' : 'Channels to explore'}</h2>
+        <h2>
+          {q ? (
+            'Results for “' + q + '”'
+          ) : (
+            <span className="xp-tabs">
+              {['Videos', 'Channels'].map((t, i) => (
+                <button
+                  key={t}
+                  aria-pressed={channels === !!i}
+                  onClick={() => {
+                    more(9);
+                    setParams(i ? { tab: 'channels' } : {});
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
+            </span>
+          )}
+        </h2>
         {q ? (
           <button
             className="xp-btn"
@@ -131,39 +161,56 @@ export function Discover() {
             Clear search
           </button>
         ) : (
-          <button
-            className="xp-btn"
-            disabled={items.length < 2}
-            onClick={() => {
-              shuffle(shuffled(order));
-              more(9);
-            }}
-          >
-            <Icon name="shuffle" />
-            Shuffle
-          </button>
+          <div className="xp-tools">
+            {!channels && (
+              <select aria-label="Sort videos" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="random">Random</option>
+                <option value="views">Most viewed</option>
+                <option value="latest">Newest</option>
+              </select>
+            )}
+            <button
+              className="xp-btn"
+              disabled={total < 2}
+              onClick={() => {
+                setSort('random');
+                shuffle(shuffled(order));
+                more(9);
+              }}
+            >
+              <Icon name="shuffle" />
+              Shuffle
+            </button>
+          </div>
         )}
       </div>
       {result.error ? (
         <Status error={result.error} retry={result.refetch} />
-      ) : result.isFetching && !items.length ? (
-        <div aria-label="Loading channels" role="status" className="xp-grid">
+      ) : result.isFetching && !total ? (
+        <div aria-label="Loading results" role="status" className="xp-grid">
           {Array.from({ length: 6 }, (_, i) => (
             <div className="xp-placeholder" key={i} />
           ))}
         </div>
-      ) : items.length ? (
+      ) : total ? (
         <div className="xp-grid">
-          {items.slice(0, limit).map((c) => (
-            <ChannelCard key={c.id} item={c} />
-          ))}
+          {channels
+            ? cards.slice(0, limit).map((c) => <ChannelCard key={c.id} item={c} />)
+            : videos.slice(0, limit).map((v) => (
+                <article className="xp-feed" key={v.id}>
+                  <VideoCard video={v} />
+                  <Link className="xp-by" to={'/channel/' + v.snippet.channelId}>
+                    {v.snippet.channelTitle} <Icon name="up" />
+                  </Link>
+                </article>
+              ))}
         </div>
       ) : (
-        <p className="xp-note">No channels found. Try a YouTube @handle.</p>
+        <p className="xp-note">No results found. Try a YouTube @handle.</p>
       )}
-      {items.length > limit && (
+      {total > limit && (
         <button className="xp-btn xp-more" onClick={() => more(limit + 9)}>
-          Show more channels
+          Show more {channels ? 'channels' : 'videos'}
         </button>
       )}
     </>

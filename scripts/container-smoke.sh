@@ -25,7 +25,7 @@ for i in $(seq 1 30); do
   sleep 1
 done
 docker exec "$tag-api" node --input-type=module -e "
-for(const [route,status] of [['/api/v1/health',200],['/api/v1/ready',200],['/api/v1/account/export',401],['/api/v1/ideas',401],['/api/v1/auth/google',200],['/dashboard/ideas',200],['/privacy',200],['/terms',200]]){
+for(const [route,status] of [['/api/v1/health',200],['/api/v1/ready',200],['/api/v1/account/export',401],['/api/v1/ideas',401],['/api/v1/auth/google',200],['/api/v1/account',401],['/profile',200],['/saved',200],['/mine',200],['/privacy',200],['/terms',200]]){
  const res=await fetch('http://$tag-web:8080'+route);
  console.log(route,res.status);
  if(res.status!==status)process.exit(1);
@@ -52,7 +52,14 @@ async function request(path,method='GET',body,expected=200){
 }
 token=(await request('auth/login','POST',{email,password})).accessToken;
 assert.equal((await request('auth/me')).user.email,email);
-await request('account','PATCH',{name:'Updated'});
+await request('account','PATCH',{name:'Updated',bio:'Creator',niche:'Learning'});
+assert.equal((await request('account')).niche,'Learning');
+const id='abcdefghijk';
+await request('account/saved','PATCH',{id,save:true});
+assert.deepEqual((await request('account')).saved,[id]);
+assert.equal((await request('account/export')).user.bio,'Creator');
+await request('account/saved','PATCH',{id,save:false});
+assert.deepEqual((await request('account')).saved,[]);
 assert.equal((await request('account/export')).user.name,'Updated');
 assert.equal((await request('account/usage')).daily,0);
 await request('chat/threads','POST',{title:'Fixture'});
@@ -62,5 +69,5 @@ await request('account','DELETE',{password});
 await request('auth/me','GET',undefined,401);
 assert.equal(await UserModel.exists({_id:row._id}),null);
 await mongoose.disconnect();
-console.log('Verified password login, account API, chat thread and session revocation after deletion.');
+console.log('Verified password login, profile, bookmarks, chat thread and session revocation after deletion.');
 JS

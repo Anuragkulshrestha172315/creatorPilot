@@ -12,7 +12,7 @@ export default function LegalPage({ privacy = false }: { privacy?: boolean }) {
       {privacy ? (
         <>
           <p>
-            We store account details, public YouTube channel information, imported comments, transcripts,
+            We store profile details, saved video and channel IDs, public YouTube channel information, imported comments, transcripts,
             writing projects and usage records. Authorizing captions lets us retrieve captions for videos you
             own.
           </p>
@@ -24,7 +24,7 @@ export default function LegalPage({ privacy = false }: { privacy?: boolean }) {
           </p>
           <p>
             When you request AI assistance, relevant text is sent to Google Gemini. Avoid submitting sensitive
-            material. You can remove caption access, export your data or delete your account in Settings.
+            material. You can export your data or delete your account in Profile. You can revoke access through Google.
           </p>
           <p>
             Review access in your{' '}
