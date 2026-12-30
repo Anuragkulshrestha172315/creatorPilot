@@ -1069,6 +1069,148 @@
   opacity: 0.55;
 }
 
+.dashboard-insight-list,
+.dashboard-insight-comments,
+.dashboard-insight-video-list,
+.dashboard-insight-top-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-insight-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.dashboard-insight-item {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid #d8d4c9;
+  background: #faf8f1;
+}
+
+.dashboard-insight-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboard-insight-heading strong {
+  color: #252a25;
+  font-size: 14px;
+}
+
+.dashboard-insight-heading > span:last-child,
+.dashboard-insight-kind {
+  color: #73746b;
+  font-size: 11px;
+}
+
+.dashboard-insight-kind {
+  padding: 4px 7px;
+  border: 1px solid #cbd4c5;
+  color: #354a3c;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.dashboard-insight-item > p {
+  margin: 0;
+  color: #606359;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.dashboard-insight-labels {
+  display: flex;
+  gap: 6px;
+}
+
+.dashboard-insight-labels span {
+  padding: 3px 6px;
+  border-radius: 2px;
+  color: #7a503d;
+  background: #eee2d9;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dashboard-insight-comments {
+  display: grid;
+  gap: 5px;
+  padding-top: 7px;
+  border-top: 1px solid #ece7dc;
+}
+
+.dashboard-insight-comments li {
+  color: #606359;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.dashboard-insight-video-list {
+  display: grid;
+  gap: 12px;
+}
+
+.dashboard-insight-video {
+  padding: 18px;
+  border: 1px solid #d8d4c9;
+  background: #faf8f1;
+}
+
+.dashboard-insight-video-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dashboard-insight-video-heading h2 {
+  margin: 0 0 5px;
+  font-size: 16px;
+}
+
+.dashboard-insight-video-heading h2 a {
+  color: #354a3c;
+  text-decoration: none;
+}
+
+.dashboard-insight-video-heading p {
+  margin: 0;
+  color: #73746b;
+  font-size: 11px;
+}
+
+.dashboard-insight-top-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.dashboard-insight-top-items li {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #e4e0d6;
+}
+
+.dashboard-insight-top-items span,
+.dashboard-insight-top-items small {
+  color: #73746b;
+  font-size: 10px;
+}
+
+.dashboard-insight-top-items strong {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
 .dashboard-section-empty {
   min-height: 105px;
   padding: 17px;

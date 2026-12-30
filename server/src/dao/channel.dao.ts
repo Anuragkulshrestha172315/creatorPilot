@@ -4,6 +4,7 @@ import { VideoModel } from '../models/Video.js';
 import { CommentModel } from '../models/Comment.js';
 import { CommentImportModel } from '../models/CommentImport.js';
 import { YouTubeOAuthCredentialModel } from '../models/YouTubeOAuthCredential.js';
+import { InsightModel } from '../models/Insight.js';
 import { AppError } from '../utils/AppError.js';
 import type {
   ChannelDocument,
@@ -273,6 +274,10 @@ export const saveFetchedChannelData = async (
         { userId: user, videoId: { $nin: currentVideoIds } },
         { session },
       ).exec();
+      await InsightModel.deleteMany(
+        { userId: user, videoId: { $nin: currentVideoIds } },
+        { session },
+      ).exec();
     });
   } finally {
     await session.endSession();
@@ -392,6 +397,7 @@ export const saveTranscriptForVideo = async (
     { runValidators: true },
   ).exec();
   if (result.matchedCount !== 1) throw new AppError(404, 'Video was not found.');
+  await InsightModel.deleteOne({ userId, videoId }).exec();
 };
 
 export const deleteTranscriptForVideo = async (userId: string, videoId: string): Promise<void> => {
@@ -399,6 +405,7 @@ export const deleteTranscriptForVideo = async (userId: string, videoId: string):
     { userId, videoId },
     { $unset: { transcript: 1 }, $set: { hasTranscript: false } },
   ).exec();
+  await InsightModel.deleteOne({ userId, videoId }).exec();
 };
 
 export const deleteChannelForUser = async (userId: string): Promise<void> => {
@@ -409,6 +416,7 @@ export const deleteChannelForUser = async (userId: string): Promise<void> => {
       await VideoModel.deleteMany({ userId }, { session }).exec();
       await CommentModel.deleteMany({ userId }, { session }).exec();
       await CommentImportModel.deleteMany({ userId }, { session }).exec();
+      await InsightModel.deleteMany({ userId }, { session }).exec();
       await YouTubeOAuthCredentialModel.deleteOne({ userId }, { session }).exec();
     });
   } finally {

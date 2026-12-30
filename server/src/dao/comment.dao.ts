@@ -1,5 +1,6 @@
 import mongoose, { Types } from 'mongoose';
 import { CommentImportModel } from '../models/CommentImport.js';
+import { InsightModel } from '../models/Insight.js';
 import { CommentModel } from '../models/Comment.js';
 import { AppError } from '../utils/AppError.js';
 import type {
@@ -318,6 +319,7 @@ export const saveImportedComments = async (
         },
         { session },
       ).exec();
+      await InsightModel.deleteOne({ userId: user, videoId }, { session }).exec();
     });
   } finally {
     await session.endSession();
@@ -382,4 +384,15 @@ export const listCommentsForVideo = async (
     .exec();
 
   return { comments: comments.map(toCommentResource), total };
+};
+
+export const findCommentsForAnalysis = async (
+  userId: string,
+  videoId: string,
+): Promise<CommentResource[]> => {
+  const comments = await CommentModel.find({ userId, videoId })
+    .sort({ publishedAt: -1, commentId: 1 })
+    .limit(500)
+    .exec();
+  return comments.map(toCommentResource);
 };

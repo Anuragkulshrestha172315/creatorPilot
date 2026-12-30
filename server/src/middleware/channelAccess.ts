@@ -79,3 +79,14 @@ export const captionImportLimiter = rateLimit({
     next(new AppError(429, 'Too many caption imports for this video. Please try again later.'));
   },
 });
+
+export const insightAnalysisLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 6,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `${req.authUser?.id ?? 'unauthenticated'}:${req.params.videoId ?? 'insights'}`,
+  handler: (_req, _res, next) => {
+    next(new AppError(429, 'Too many audience insight analyses for this video. Please try again later.'));
+  },
+});

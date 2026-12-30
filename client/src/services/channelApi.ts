@@ -122,6 +122,47 @@ export interface VideoCommentsArgs {
   order: ChannelSortOrder;
 }
 
+export type InsightStatus = 'not-analyzed' | 'queued' | 'running' | 'completed' | 'error';
+
+export interface InsightItem {
+  kind: 'question' | 'topic';
+  title: string;
+  count: number;
+  supportingCommentIds: string[];
+  answeredInTranscript: boolean;
+  inference: boolean;
+  summary?: string;
+  supportingComments?: Array<{ id: string; text: string }>;
+}
+
+export interface VideoInsightData {
+  videoId: string;
+  sourceVersion?: string | null;
+  status: InsightStatus;
+  progress: number;
+  attempts: number;
+  retryable: boolean;
+  failureCode?: string;
+  failureMessage?: string;
+  analyzedAt: string | null;
+  items: InsightItem[];
+  jobId?: string;
+}
+
+export interface AnalyzedVideo {
+  videoId: string;
+  title: string;
+  publishedAt: string | null;
+  analyzedAt: string | null;
+  topItems: InsightItem[];
+}
+
+export interface InsightsListData {
+  connected: boolean;
+  stale: boolean;
+  videos: AnalyzedVideo[];
+}
+
 const userChannelTag = (userId: string) => [{ type: 'Channel' as const, id: userId }];
 const videoCommentsTag = (userId: string, videoId: string) => ({
   type: 'VideoComments' as const,
@@ -135,11 +176,19 @@ const youtubeOAuthTag = (userId: string) => ({
   type: 'YouTubeOAuth' as const,
   id: userId,
 });
+const videoInsightTag = (userId: string, videoId: string) => ({
+  type: 'VideoInsight' as const,
+  id: `${userId}:${videoId}`,
+});
+const userInsightsTag = (userId: string) => ({
+  type: 'VideoInsight' as const,
+  id: `list:${userId}`,
+});
 
 export const channelApi = createApi({
   reducerPath: 'channelApi',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Channel', 'VideoComments', 'VideoTranscript', 'YouTubeOAuth'],
+  tagTypes: ['Channel', 'VideoComments', 'VideoTranscript', 'YouTubeOAuth', 'VideoInsight'],
   endpoints: (builder) => ({
     getChannel: builder.query<ApiResponse<ChannelState>, string>({
       query: () => 'channel',
@@ -273,6 +322,36 @@ export const channelApi = createApi({
         videoCommentsTag(userId, videoId),
       ],
     }),
+    getVideoInsightStatus: builder.query<
+      ApiResponse<VideoInsightData>,
+      { userId: string; videoId: string }
+    >({
+      query: ({ userId: _userId, videoId }) =>
+        `channel/videos/${encodeURIComponent(videoId)}/insights`,
+      providesTags: (_result, _error, { userId, videoId }) => [
+        videoInsightTag(userId, videoId),
+      ],
+    }),
+    analyzeVideoComments: builder.mutation<
+      ApiResponse<VideoInsightData>,
+      { userId: string; videoId: string }
+    >({
+      query: ({ userId: _userId, videoId }) => ({
+        url: `channel/videos/${encodeURIComponent(videoId)}/insights/analyze`,
+        method: 'POST',
+      }),
+      invalidatesTags: (_result, _error, { userId, videoId }) => [
+        videoInsightTag(userId, videoId),
+        userInsightsTag(userId),
+      ],
+    }),
+    getAnalyzedVideos: builder.query<
+      ApiResponse<InsightsListData>,
+      string
+    >({
+      query: () => 'channel/insights',
+      providesTags: (_result, _error, userId) => [userInsightsTag(userId)],
+    }),
     connectChannel: builder.mutation<
       ApiResponse<ChannelState>,
       { userId: string; url: string }
@@ -318,4 +397,7 @@ export const {
   useSaveVideoTranscriptMutation,
   useDeleteVideoTranscriptMutation,
   useRefreshChannelMutation,
+  useGetVideoInsightStatusQuery,
+  useAnalyzeVideoCommentsMutation,
+  useGetAnalyzedVideosQuery,
 } = channelApi;

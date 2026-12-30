@@ -14,6 +14,8 @@ import {
   useGetVideoCommentStatusQuery,
   useGetVideoCommentsQuery,
   useImportVideoCommentsMutation,
+  useAnalyzeVideoCommentsMutation,
+  useGetVideoInsightStatusQuery,
 } from '../services/channelApi';
 import { useAppSelector } from '../store/hooks';
 import { getApiErrorDetails } from '../utils/apiErrors';
@@ -47,6 +49,7 @@ export default function VideoDetailPage() {
   const [sortBy, setSortBy] = useState<'time' | 'likes'>('time');
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
   const [importComments, importResult] = useImportVideoCommentsMutation();
+  const [analyzeComments, analyzeResult] = useAnalyzeVideoCommentsMutation();
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(commentSearch.trim()), 400);
@@ -107,6 +110,20 @@ export default function VideoDetailPage() {
   const isCoolingDown = Number.isFinite(cooldownUntil) && cooldownUntil > cooldownClock;
   const comments = commentListQuery.data?.data.comments ?? [];
   const commentPagination = commentListQuery.data?.data.pagination;
+  const shouldLoadInsights =
+    activeSection === 'topics' &&
+    status === 'ready' &&
+    isConnected &&
+    !stale &&
+    !isSampleData &&
+    Boolean(video && videoId && userId);
+  const insightStatusQuery = useGetVideoInsightStatusQuery(
+    { userId, videoId: videoId ?? '' },
+    {
+      skip: !shouldLoadInsights,
+      pollingInterval: shouldLoadInsights ? 2000 : 0,
+    },
+  );
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
     let nextIndex: number | null = null;
@@ -132,6 +149,16 @@ export default function VideoDetailPage() {
       await importComments({ userId, videoId }).unwrap();
     } catch {
       // The mutation error is rendered below; RTK Query retains the server message.
+    }
+  };
+
+  const handleAnalyzeComments = async () => {
+    if (!videoId || !userId) return;
+    analyzeResult.reset();
+    try {
+      await analyzeComments({ userId, videoId }).unwrap();
+    } catch {
+      // The mutation error is rendered below.
     }
   };
 
@@ -192,6 +219,12 @@ export default function VideoDetailPage() {
   const commentsError = commentListQuery.error
     ? getApiErrorDetails(commentListQuery.error, 'Comments could not be loaded.').message
     : null;
+  const insightData = insightStatusQuery.data?.data;
+  const insightError = analyzeResult.error
+    ? getApiErrorDetails(analyzeResult.error, 'Audience insights could not be generated.').message
+    : insightStatusQuery.error
+      ? getApiErrorDetails(insightStatusQuery.error, 'Audience insights could not be loaded.').message
+      : null;
   const isImporting =
     (importResultBelongsToVideo && importResult.isLoading) || Boolean(commentStatus?.isImporting);
   const canRetryComments = commentStatus?.status === 'error' && commentStatus.retryable;
@@ -280,10 +313,81 @@ export default function VideoDetailPage() {
             />
           ) : section.id === 'topics' ? (
             <>
-              <h2 className="dashboard-section-heading">{section.label}</h2>
-              <div className="dashboard-section-empty">
-                No {section.label.toLocaleLowerCase()} data available yet.
+              <div className="dashboard-comments-heading">
+                <div>
+                  <h2 className="dashboard-section-heading">{section.label}</h2>
+                  <p>
+                    {insightData?.analyzedAt
+                      ? `Analyzed ${formatDateTime(insightData.analyzedAt)}`
+                      : 'Recurring questions and topics from imported comments'}
+                  </p>
+                </div>
+                <button
+                  className="dashboard-button"
+                  type="button"
+                  onClick={() => void handleAnalyzeComments()}
+                  disabled={
+                    isSampleData ||
+                    !videoId ||
+                    !userId ||
+                    analyzeResult.isLoading ||
+                    insightData?.status === 'queued' ||
+                    insightData?.status === 'running'
+                  }
+                >
+                  {isSampleData
+                    ? 'Analyze on real data'
+                    : insightData?.status === 'queued' || insightData?.status === 'running'
+                      ? `Analyzing… ${insightData.progress}%`
+                      : insightData?.status === 'completed'
+                        ? 'Re-analyze comments'
+                        : 'Analyze comments'}
+                </button>
               </div>
+              {isSampleData && (
+                <p className="dashboard-section-empty">
+                  Audience insights are not included in the sample preview.
+                </p>
+              )}
+              {insightError && (
+                <p className="dashboard-comments-error" role="alert">{insightError}</p>
+              )}
+              {insightData?.failureMessage && (
+                <p className="dashboard-comments-error" role="alert">{insightData.failureMessage}</p>
+              )}
+              {insightStatusQuery.isLoading && (
+                <p className="dashboard-comments-notice" role="status">Loading audience insights…</p>
+              )}
+              {insightData?.status === 'completed' && insightData.items.length === 0 && (
+                <p className="dashboard-section-empty">No recurring topics or questions were found.</p>
+              )}
+              {insightData?.status === 'completed' && insightData.items.length > 0 && (
+                <ul className="dashboard-insight-list" aria-label="Recurring audience topics">
+                  {insightData.items.map((item, index) => (
+                    <li className="dashboard-insight-item" key={`${item.kind}-${item.title}-${index}`}>
+                      <div className="dashboard-insight-heading">
+                        <span className="dashboard-insight-kind">{item.kind === 'question' ? 'Question' : 'Topic'}</span>
+                        <strong>{item.title}</strong>
+                        <span>{item.count} {item.count === 1 ? 'comment' : 'comments'}</span>
+                      </div>
+                      {item.summary && <p>{item.summary}</p>}
+                      {(item.answeredInTranscript || item.inference) && (
+                        <p className="dashboard-insight-labels">
+                          {item.answeredInTranscript && <span>Answered in video</span>}
+                          {item.inference && <span>Inference</span>}
+                        </p>
+                      )}
+                      {item.supportingComments && item.supportingComments.length > 0 && (
+                        <ul className="dashboard-insight-comments" aria-label="Supporting comments">
+                          {item.supportingComments.slice(0, 3).map((comment) => (
+                            <li key={comment.id}>{comment.text}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           ) : (
             <>

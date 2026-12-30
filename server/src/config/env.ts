@@ -102,6 +102,8 @@ const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() || null;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || null;
 const googleRedirectUri = process.env.GOOGLE_REDIRECT_URI?.trim() || null;
 const tokenEncryptionKey = process.env.TOKEN_ENCRYPTION_KEY?.trim() || null;
+const geminiApiKey = process.env.GEMINI_API_KEY?.trim() || null;
+const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite';
 
 if (tokenEncryptionKey && !/^[a-f\d]{64}$/iu.test(tokenEncryptionKey)) {
   throw new Error('TOKEN_ENCRYPTION_KEY must be a 32-byte key encoded as 64 hexadecimal characters.');
@@ -135,6 +137,8 @@ export const env = {
   GOOGLE_CLIENT_SECRET: googleClientSecret,
   GOOGLE_REDIRECT_URI: googleRedirectUri,
   TOKEN_ENCRYPTION_KEY: tokenEncryptionKey,
+  GEMINI_API_KEY: geminiApiKey,
+  GEMINI_MODEL: geminiModel,
   SMTP: hasSmtp
     ? {
         host: smtpValues.host!,

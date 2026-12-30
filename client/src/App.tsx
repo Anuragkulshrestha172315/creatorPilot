@@ -13,6 +13,7 @@ import VideoDetailPage from './pages/VideoDetailPage';
 import VideosPage from './pages/VideosPage';
 import SettingsPage from './pages/SettingsPage';
 import ProfilePage from './pages/ProfilePage';
+import InsightsPage from './pages/InsightsPage';
 
 export default function App() {
   return (
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="videos/:videoId" element={<VideoDetailPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="insights" element={<InsightsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

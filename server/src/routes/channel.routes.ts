@@ -2,10 +2,12 @@ import { Router } from 'express';
 import express from 'express';
 import * as channelDao from '../dao/channel.dao.js';
 import * as commentDao from '../dao/comment.dao.js';
+import * as insightDao from '../dao/insight.dao.js';
 import { createChannelController } from '../controller/channel.controller.js';
 import { createCommentsController } from '../controller/comments.controller.js';
 import { createTranscriptsController } from '../controller/transcripts.controller.js';
 import { createYouTubeOAuthController } from '../controller/youtubeOAuth.controller.js';
+import { createInsightsController } from '../controller/insights.controller.js';
 import { authenticate } from '../middleware/authenticate.js';
 import {
   captionImportLimiter,
@@ -13,6 +15,7 @@ import {
   channelRefreshLimiter,
   channelRequestLimiter,
   commentImportLimiter,
+  insightAnalysisLimiter,
   requireYouTubeApiKey,
   transcriptLimiter,
   youtubeOAuthCallbackLimiter,
@@ -30,6 +33,7 @@ import { env } from '../config/env.js';
 import { createYouTubeService } from '../services/youtube.service.js';
 import { createYouTubeOAuthService } from '../services/youtubeOAuth.service.js';
 import { createBackgroundJobs } from '../services/backgroundJobs.service.js';
+import { createGeminiService } from '../services/gemini.service.js';
 
 const youtubeOAuthController = createYouTubeOAuthController({
   dao: channelDao,
@@ -52,8 +56,10 @@ const controller = createChannelController({
 });
 const backgroundJobs = createBackgroundJobs({
   redisUrl: env.REDIS_URL,
-  dao: { ...channelDao, ...commentDao },
+  dao: { ...channelDao, ...commentDao, ...insightDao },
   youtube: createYouTubeService({ apiKey: env.YOUTUBE_API_KEY }),
+  gemini: createGeminiService({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL }),
+  geminiConfigured: Boolean(env.GEMINI_API_KEY),
 });
 const commentsController = createCommentsController({
   dao: { ...channelDao, ...commentDao },
@@ -61,6 +67,11 @@ const commentsController = createCommentsController({
   jobs: backgroundJobs,
 });
 const transcriptsController = createTranscriptsController({ dao: channelDao });
+const insightsController = createInsightsController({
+  dao: { ...channelDao, ...commentDao, ...insightDao },
+  jobs: backgroundJobs,
+  geminiConfigured: Boolean(env.GEMINI_API_KEY),
+});
 
 export const channelRouter = Router();
 
@@ -71,6 +82,21 @@ channelRouter.get(
 );
 
 channelRouter.use(authenticate, channelRequestLimiter);
+
+channelRouter.get('/insights', insightsController.list);
+channelRouter.get(
+  '/videos/:videoId/insights',
+  videoIdValidators,
+  validateRequest,
+  insightsController.getStatus,
+);
+channelRouter.post(
+  '/videos/:videoId/insights/analyze',
+  videoIdValidators,
+  validateRequest,
+  insightAnalysisLimiter,
+  insightsController.analyze,
+);
 
 channelRouter.get('/youtube/oauth/start', youtubeOAuthLimiter, youtubeOAuthController.start);
 channelRouter.get('/youtube/oauth/status', youtubeOAuthController.status);

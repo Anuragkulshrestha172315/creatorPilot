@@ -14,6 +14,8 @@ This file is the maintained project history and current-state reference.
 
 **Day 1, Phase A email authentication, Day 3 dashboard UI, Day 4 public YouTube channel integration, Day 5 comments ingestion/video player, Day 6 transcript input, and Day 7 background comment imports are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel, video, and on-demand comment data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
 
+**Day 8 audience insights is implemented.** The protected Topics tab can analyze imported comments with Gemini, and the protected sidebar Insights page lists analyzed videos. Results are BullMQ jobs, cached by comment/transcript source version, and persisted with supporting comment IDs.
+
 YouTube OAuth is used only for the Day 6B own-channel caption import; it is not Google sign-in. Google sign-in is postponed until after Day 15.
 
 ### Completed
@@ -32,6 +34,7 @@ YouTube OAuth is used only for the Day 6B own-channel caption import; it is not 
 - Day 6 transcript input: one manual transcript per user/video is embedded on the user-scoped video record with a `source` field and update time. Protected read/save/delete routes validate text and format, normalize SRT cues and timestamp-only lines, and use a transcript-specific request limit and route-only larger JSON body limit. Transcript-bearing videos remain stored when they leave the latest 50 and are omitted from the latest-video listing; channel disconnect deletes them with the video records. The detail Transcript tab supports paste and UTF-8 `.txt`/`.srt` upload, replace/delete confirmations, character count, updated time, and explicit needed/loading/success/error states. The video list shows a matching “Transcript needed” badge.
 - Day 6B own-channel caption import: separate protected YouTube authorization-code flow using only the `youtube.force-ssl` scope, signed five-minute state tied to the CreatorPilot user, and server-side channel ownership verification. Refresh tokens are AES-256-GCM encrypted in a user-scoped credential collection; access tokens remain transient and are never sent to the client. Transcript-tab imports are on demand, prefer a non-ASR track, clean SRT and save with `source: 'youtube'`; manual paste/upload remains available. OAuth and channel disconnect attempt token revocation and delete local credentials. All Google OAuth settings are optional.
 - Day 7 background processing: comment imports use BullMQ and the existing Redis service, return HTTP 202 plus a user-scoped job ID, and continue in a worker. The server declares ioredis as a runtime dependency; queue and worker both use the configured Redis URL, with `maxRetriesPerRequest: null` on the worker. Job IDs avoid BullMQ's reserved colon delimiter. Enqueue errors log their underlying cause once, failed enqueues do not start a cooldown, and duplicate import errors are rendered only once. Successful worker completion persists `completed` with 100% progress. Per-user/video locks are isolated; expired or legacy active lock/job records are recovered on status reads and new import attempts. Redis-backed tests use real BullMQ queue/worker connections and isolated test queues. Job state and progress persist through Redis/Mongo state and survive page refresh. Worker retries use exponential backoff and a timeout; quota, permission, disabled-comments, unavailable-video, and disconnect failures are terminal where appropriate. Duplicate active imports are locked out, comments remain idempotent through unique upserts/replacement, disconnected channels invalidate running jobs, and finished jobs are removed automatically.
+- Day 8 audience insights: Gemini analysis uses the existing BullMQ queue and Redis worker system, with per-user/per-video request limits and progress/status persistence. The pipeline cleans and deduplicates up to 200 usable comments, removes empty/spam-like entries, treats comments and transcripts as untrusted data, omits author names, and optionally uses a capped transcript to mark answers already present in the video. Gemini returns structured JSON; the server rejects unknown supporting comment IDs and computes item counts itself. Unsupported conclusions are labeled as inference. Results are cached per a source version derived from cleaned comments and transcript content, and are invalidated when comments or transcripts change or the channel/video is removed. Missing comments, too few comments, missing Gemini configuration, quota/rate limits, invalid responses, Redis failures, and user isolation are handled safely.
 - Database-free server tests cover token helpers, password hashing, request validation, auth rate-limit separation, YouTube channel/comments behavior, background duplicate/retry/disconnect/user-isolation behavior, transcript validation/cleanup and lifecycle, and mocked Google OAuth state, ownership, errors, disconnect, and user isolation.
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
@@ -116,13 +119,23 @@ Comment import index fix verification (2026-12-29):
 - Day 6B: YouTube OAuth connect and caption import on own channel.
 - Day 7: background comment import.
 
+### Completed and tested (2026-12-30)
+
+- Day 8: audience insights pipeline, Gemini service, cached BullMQ analysis jobs, Topics UI, and the Insights page.
+
+Day 8 verification:
+
+- Server: Redis-backed `npm test` passed (56 tests), `npm run typecheck`, and `npm run build`.
+- Client: `npm run typecheck` and `npm run build`.
+- `git diff --check` passed.
+
 ### Pending
 
 - Real email delivery (SMTP).
 - Google sign-in (postponed until after Day 15).
 - Small UI fixes: top bar transparency, duplicate Settings message, comment loading skeleton.
 - Not yet tested: mobile layout and error cases.
-- Day 8 onwards: audience insights and the remaining roadmap.
+- Day 9 onwards: audience insights expansion and the remaining roadmap.
 
 ## Tech stack
 
@@ -151,7 +164,7 @@ Comment import index fix verification (2026-12-29):
 │       ├── main.tsx
 │       ├── index.css
 │       ├── pages/Home.tsx
-│       ├── pages/{auth pages,DashboardPage,VideosPage,VideoDetailPage,SettingsPage,ProfilePage}.tsx
+│       ├── pages/{auth pages,DashboardPage,VideosPage,VideoDetailPage,InsightsPage,SettingsPage,ProfilePage}.tsx
 │       ├── components/{Brand,auth/*,dashboard/*}.tsx
 │       ├── hooks/{useChannelData.tsx,sampleChannelData.ts}
 │       ├── features/auth/authSlice.ts
@@ -164,17 +177,17 @@ Comment import index fix verification (2026-12-29):
     ├── .env.example
     ├── package.json
     ├── tsconfig.json
-    ├── tests/{auth,channel,comments,transcripts,youtubeOAuth}.test.mjs
+    ├── tests/{auth,channel,comments,insights,transcripts,youtubeOAuth}.test.mjs
     └── src/
         ├── app.ts
         ├── server.ts
         ├── config/{env,db}.ts
         ├── routes/{index.routes,auth.routes,channel.routes}.ts
-        ├── controller/{health,auth,channel,comments,transcripts,youtubeOAuth}.controller.ts
-        ├── dao/{user,channel,comment}.dao.ts
-        ├── models/{User,Channel,Video,Comment,CommentImport,YouTubeOAuthCredential}.ts
+        ├── controller/{health,auth,channel,comments,insights,transcripts,youtubeOAuth}.controller.ts
+        ├── dao/{user,channel,comment,insight}.dao.ts
+        ├── models/{User,Channel,Video,Comment,CommentImport,Insight,YouTubeOAuthCredential}.ts
         ├── middleware/{auth*,channelAccess,channelValidators,error,notFound,validateRequest}.ts
-        ├── services/{email,youtube,youtubeOAuth}.service.ts
+        ├── services/{email,youtube,youtubeOAuth,gemini,backgroundJobs}.service.ts
         ├── types/{auth.types,channel.types,comment.types,express}.*
         └── utils/{AppError,apiResponse,asyncHandler,authTokens,password,refreshTokenState,transcript,youtubeOAuthTokens}.ts
 ```
@@ -203,12 +216,13 @@ Both `package-lock.json` files and the remaining project configuration files are
 - Transcripts are embedded in user-scoped video records, with one transcript per video and `source: 'manual'` for current saves (`youtube` remains available for future imports). Refresh marks the current latest 50 and removes old videos only when they have no transcript; older transcript-bearing videos remain accessible by their video URL but do not appear in the latest list. Disconnect deletes their video records and transcripts together.
 - Transcript content is accepted only as plain text with `text` or `srt` format, capped at 200,000 characters, and checked for binary control content. Only the transcript PUT route gets the larger JSON body limit; the app-wide body limit remains 16 KB. Transcript endpoints use authentication, channel/video ownership checks, and a per-user/per-video rate limit.
 - YouTube caption authorization uses a server-side OAuth authorization-code exchange and a signed, five-minute state JWT bound to the authenticated user. It requests only `youtube.force-ssl`; `channels.list(mine=true)` must include the connected channel before a refresh token is stored. Refresh tokens use AES-256-GCM with a random IV and an environment-provided 32-byte key; encrypted values are user-scoped and excluded from normal queries. Access tokens are never persisted or returned. The callback redirects only to the configured client origin; OAuth errors are represented by safe status codes in the Settings URL. Caption tracks/downloads use the authorized access token on demand, preferring non-ASR tracks, then save cleaned content with `source: 'youtube'`.
+- Day 8 insight analysis cleans and deduplicates up to 200 comments, drops empty/spam-like text, caps transcript context, and sends no author names to Gemini. Results use structured JSON but are server-validated: unsupported comment IDs are removed, counts are computed from supporting IDs, and unsupported conclusions are marked as inference. Analysis jobs share the existing BullMQ queue and persist user/video-scoped status and progress. Insight records are cached by cleaned comment/transcript source version and deleted on comment refresh/removal, transcript changes, video removal, or channel disconnect.
 - OAuth configuration is optional. Missing settings disable YouTube authorization/import only; the app and manual transcript paste/upload remain available. Docker Compose passes optional Google settings from `server/.env` via its existing `env_file`.
 - The root `.gitignore` already contained rules for `node_modules`, `dist`, and `.env` and was left unchanged.
 
 ## Environment
 
-The server reads `MONGODB_URI`, `PORT`, `NODE_ENV`, `REDIS_URL`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_URL`, optional `YOUTUBE_API_KEY`, optional SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`), and optional YouTube OAuth variables (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`). Production requires distinct unique random token secrets of at least 32 characters, `CLIENT_URL`, and complete SMTP settings. `YOUTUBE_API_KEY` and all Google OAuth variables are optional; the application starts without them. `REDIS_URL` defaults to local Redis and Compose uses the `redis` service hostname. YouTube OAuth requires all four values; `TOKEN_ENCRYPTION_KEY` must be 32 random bytes encoded as 64 hexadecimal characters. Generate one with `openssl rand -hex 32`.
+The server reads `MONGODB_URI`, `PORT`, `NODE_ENV`, `REDIS_URL`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_URL`, optional `YOUTUBE_API_KEY`, optional Gemini variables (`GEMINI_API_KEY`, `GEMINI_MODEL`), optional SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`), and optional YouTube OAuth variables (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`). Production requires distinct unique random token secrets of at least 32 characters, `CLIENT_URL`, and complete SMTP settings. `YOUTUBE_API_KEY`, Gemini variables, and all Google OAuth variables are optional; the application starts without them. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. `REDIS_URL` defaults to local Redis and Compose uses the `redis` service hostname. YouTube OAuth requires all four values; `TOKEN_ENCRYPTION_KEY` must be 32 random bytes encoded as 64 hexadecimal characters. Generate one with `openssl rand -hex 32`.
 
 For the local Google OAuth Web application, register this exact Authorized redirect URI and set the same value as `GOOGLE_REDIRECT_URI`: `http://localhost:5000/api/v1/channel/youtube/oauth/callback`. Production must register the exact HTTPS callback URL for its API host. The server Docker Compose service passes these optional values from `server/.env` through its `env_file`. Keep actual values only in the ignored local `server/.env`.
 
@@ -251,6 +265,9 @@ The protected router at `/api/v1/channel` exposes:
 - `GET /api/v1/channel/youtube/oauth/start` to begin the protected YouTube authorization-code flow; it returns a Google authorization URL. The Google callback is `GET /api/v1/channel/youtube/oauth/callback` and redirects to Settings with a safe outcome code.
 - `GET /api/v1/channel/youtube/oauth/status` to read the current user's YouTube caption authorization state, and `DELETE /api/v1/channel/youtube/oauth` to revoke and remove it.
 - `POST /api/v1/channel/videos/:videoId/captions/import` to list caption tracks, prefer a manual track over ASR, download SRT and save it as the video's `source: 'youtube'` transcript. This is on demand and uses the signed-in user's authorization.
+- `POST /api/v1/channel/videos/:videoId/insights/analyze` to queue a protected, user-scoped Gemini audience analysis.
+- `GET /api/v1/channel/videos/:videoId/insights` to read analysis status, progress, errors, and supporting comment excerpts.
+- `GET /api/v1/channel/insights` to list the authenticated user's analyzed videos and top insights.
 
 Responses use the common API envelope. Channel/video/comment responses include `fetchedAt`; stale data older than 30 days is not returned. Video list records include `hasTranscript`. YouTube supplies only public channel data, the latest 50 uploaded videos, and on-demand comment threads; hidden subscriber, like, and comment counts are represented as `null`. Comment listing and search use stored data only. Transcript responses render as plain text in the client. The YouTube OAuth grant is separate from CreatorPilot sign-in; refresh tokens are encrypted at rest and never sent to the client. No `search.list` or client-side API-key use is implemented. Channel refresh, comment import, authorization actions, and caption import are rate limited.
 

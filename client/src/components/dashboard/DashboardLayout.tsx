@@ -13,10 +13,11 @@ import './dashboard.css';
 const primaryNavigation = [
   { to: '/dashboard', label: 'Overview', icon: 'overview', end: true },
   { to: '/dashboard/videos', label: 'Videos', icon: 'videos', end: false },
+  { to: '/dashboard/insights', label: 'Insights', icon: 'insights', end: false },
   { to: '/dashboard/profile', label: 'Profile', icon: 'profile', end: false },
 ];
 
-const upcomingNavigation = ['Insights', 'Ideas', 'Scripts', 'Chat'];
+const upcomingNavigation = ['Ideas', 'Scripts', 'Chat'];
 
 function NavigationIcon({ name }: { name: string }) {
   const common = {
@@ -46,6 +47,13 @@ function NavigationIcon({ name }: { name: string }) {
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <circle {...common} cx="10" cy="6.5" r="3" />
         <path {...common} d="M4.2 17c.4-3 2.5-4.7 5.8-4.7s5.4 1.7 5.8 4.7" />
+      </svg>
+    );
+  }
+  if (name === 'insights') {
+    return (
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path {...common} d="M3 16V9h3v7zM8.5 16V4h3v12zM14 16V7h3v9z" />
       </svg>
     );
   }
