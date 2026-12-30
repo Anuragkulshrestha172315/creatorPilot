@@ -68,6 +68,7 @@ const commentsController = createCommentsController({
 });
 const transcriptsController = createTranscriptsController({ dao: channelDao });
 const insightsController = createInsightsController({
+  model: env.GEMINI_MODEL,
   dao: { ...channelDao, ...commentDao, ...insightDao },
   jobs: backgroundJobs,
   geminiConfigured: Boolean(env.GEMINI_API_KEY),

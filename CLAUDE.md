@@ -288,3 +288,7 @@ From the project root, local containers start with `docker compose up --build` o
 ### Fix active-job polling and dashboard feedback
 
 Studio roadmap follows CreatorPilot_Complete_Spec.md in order. Fixed opaque header, duplicate connection notices and comment loading. Run bash scripts/check.sh with Redis. SMTP delivery and visual verification pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Align audience analysis with source and freshness rules
+
+Insights now use 5–150 usable comments, model and title cache keys, structured Gemini output, alias IDs, and import freshness checks. Real Gemini acceptance pending. Server tests with Redis, both typechecks and builds, and diff check passed.

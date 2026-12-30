@@ -110,6 +110,7 @@ const baseDao = (overrides = {}) => ({
   findCommentsForAnalysis: async () => [
     { id: 'comment-a', text: 'What microphone do you use?', likeCount: 4, replyCount: 0 },
     { id: 'comment-b', text: 'Which mic is this?', likeCount: 2, replyCount: 0 },
+    { id: 'd', text: 'What lens?' }, { id: 'e', text: 'Which lights?' },
     { id: 'comment-c', text: 'Please show the camera settings.', likeCount: 1, replyCount: 0 },
   ],
   findInsightForUser: async () => null,
@@ -125,10 +126,11 @@ test('cached completed insight avoids a second Gemini job', async () => {
     comments: [
       ['comment-a', 'What microphone do you use?'],
       ['comment-b', 'Which mic is this?'],
+      ['d', 'What lens?'], ['e', 'Which lights?'],
       ['comment-c', 'Please show the camera settings.'],
     ],
     transcript: null,
-    modelVersion: 'gemini-audience-v1',
+    modelVersion: 'gemini-audience-v2', model: 'gemini-3.1-flash-lite', title: 'Creator setup',
   })).digest('hex');
   const controller = createInsightsController({
     dao: baseDao({
@@ -219,6 +221,7 @@ test('insight analysis reports missing key, no comments and too few comments', a
   const missingKey = await invoke(makeController([
     { id: 'a', text: 'What microphone do you use?', likeCount: 1, replyCount: 0 },
     { id: 'b', text: 'Which camera is this?', likeCount: 1, replyCount: 0 },
+    { id: 'd', text: 'What lens?' }, { id: 'e', text: 'Which lights?' },
     { id: 'c', text: 'How is the audio recorded?', likeCount: 1, replyCount: 0 },
   ], false).analyze, {
     authUser: { id: 'user-a' },

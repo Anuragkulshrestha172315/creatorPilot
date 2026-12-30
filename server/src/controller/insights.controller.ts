@@ -27,6 +27,7 @@ interface InsightsControllerDependencies {
   dao: InsightsDao;
   jobs: BackgroundJobManager;
   geminiConfigured: boolean;
+  model?: string;
   now?: () => Date;
   createLockId?: () => string;
 }
@@ -46,6 +47,7 @@ export const createInsightsController = ({
   dao,
   jobs,
   geminiConfigured,
+  model = 'gemini-3.1-flash-lite',
   now = () => new Date(),
   createLockId = randomUUID,
 }: InsightsControllerDependencies) => {
@@ -87,12 +89,12 @@ export const createInsightsController = ({
       ) return false;
       seen.add(lower);
       return true;
-    }).slice(0, 200);
+    }).slice(0, 150);
 
     const sourceVersion = createHash('sha256').update(JSON.stringify({
       comments: cleaned.map((comment) => [comment.id, comment.text]),
       transcript: transcript?.text ?? null,
-      modelVersion: 'gemini-audience-v1',
+      modelVersion: 'gemini-audience-v2', model, title: video.snippet.title,
     })).digest('hex');
 
     const existing = await dao.findInsightForUser(userId, videoId);
@@ -129,9 +131,9 @@ export const createInsightsController = ({
       await dao.failInsightJob(userId, videoId, jobId, 'no-comments', 'No usable comments are available for analysis.', false, 0);
       throw new AppError(409, 'No usable comments are available for analysis.');
     }
-    if (cleaned.length < 3) {
-      await dao.failInsightJob(userId, videoId, jobId, 'too-few-comments', 'At least 3 usable comments are needed for audience analysis.', false, 0);
-      throw new AppError(409, 'At least 3 usable comments are needed for audience analysis.');
+    if (cleaned.length < 5) {
+      await dao.failInsightJob(userId, videoId, jobId, 'too-few-comments', 'At least 5 usable comments are needed for audience analysis.', false, 0);
+      throw new AppError(409, 'At least 5 usable comments are needed for audience analysis.');
     }
     if (!geminiConfigured) {
       await dao.failInsightJob(userId, videoId, jobId, 'missing-key', 'Gemini analysis is not configured.', false, 0);
@@ -176,7 +178,9 @@ export const createInsightsController = ({
     const userId = getUserId(req);
     const videoId = getVideoId(req);
     await getOwnedVideo(userId, videoId);
-    const insight = await dao.findInsightForUser(userId, videoId);
+    const imported = await dao.findCommentImportForUser(userId, videoId);
+    const insight = imported?.fetchedAt && imported.fetchedAt.getTime() > now().getTime() - CHANNEL_DATA_MAX_AGE_MS
+      ? await dao.findInsightForUser(userId, videoId) : null;
     let items = insight?.items ?? [];
     if (insight?.status === 'completed') {
       const comments = await dao.findCommentsForAnalysis(userId, videoId);
@@ -229,6 +233,7 @@ export const createInsightsController = ({
     const ownedVideos = await Promise.all(videos.map(async (item) => ({
       ...item,
       video: await dao.findVideoForUser(userId, item.videoId),
+      imported: await dao.findCommentImportForUser(userId, item.videoId),
     })));
     res.status(200).json(apiResponse({
       message: 'Analyzed videos loaded.',
@@ -236,7 +241,7 @@ export const createInsightsController = ({
         connected: true,
         stale: false,
         videos: ownedVideos
-          .filter((item) => item.video)
+          .filter((item) => item.video && item.imported?.fetchedAt && item.imported.fetchedAt.getTime() > now().getTime() - CHANNEL_DATA_MAX_AGE_MS)
           .map((item) => ({
             videoId: item.videoId,
             title: item.video?.snippet.title ?? 'Untitled video',

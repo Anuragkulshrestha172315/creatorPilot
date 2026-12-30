@@ -157,7 +157,7 @@ export const createBackgroundJobs = ({
             likeCount: comment.likeCount,
             replyCount: comment.replyCount,
           });
-          if (cleaned.length >= 200) break;
+          if (cleaned.length >= 150) break;
         }
         if (cleaned.length === 0) {
           await dao.failInsightJob(
@@ -171,17 +171,17 @@ export const createBackgroundJobs = ({
           );
           throw new AppError(409, 'No usable comments are available for analysis.');
         }
-        if (cleaned.length < 3) {
+        if (cleaned.length < 5) {
           await dao.failInsightJob(
             data.userId,
             data.videoId,
             job.id ?? '',
             'too-few-comments',
-            'At least 3 usable comments are needed for audience analysis.',
+            'At least 5 usable comments are needed for audience analysis.',
             false,
             job.attemptsStarted,
           );
-          throw new AppError(409, 'At least 3 usable comments are needed for audience analysis.');
+          throw new AppError(409, 'At least 5 usable comments are needed for audience analysis.');
         }
 
         await dao.setInsightProgress(

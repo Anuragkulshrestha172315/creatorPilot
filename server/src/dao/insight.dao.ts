@@ -22,7 +22,7 @@ export const findInsightForUser = async (
   userId: string,
   videoId: string,
 ): Promise<StoredInsight | null> => {
-  const record = await InsightModel.findOne({ userId, videoId }).select('+jobId').exec();
+  const record = await InsightModel.findOne({ userId, videoId }).select('+jobId').lean().exec();
   if (!record) return null;
   return {
     videoId: record.videoId,
