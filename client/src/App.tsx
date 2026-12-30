@@ -1,3 +1,4 @@
+import LegalPage from './pages/LegalPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards';
 import CheckEmailPage from './pages/CheckEmailPage';
@@ -21,6 +22,8 @@ import ChatPage from './pages/ChatPage';
 export default function App() {
   return (
     <Routes>
+      <Route path="/terms" element={<LegalPage/>}/>
+      <Route path="/privacy" element={<LegalPage privacy/>}/>
       <Route path="/" element={<Home />} />
       <Route element={<GuestRoute />}>
         <Route path="/register" element={<RegisterPage />} />

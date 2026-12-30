@@ -39,3 +39,5 @@ indexRouter.patch(
 );
 indexRouter.delete('/account', createUserRateLimiter(5), account.erase);
 indexRouter.use('/billing', billingRouter);
+import {ready} from '../controller/readiness.controller.js';
+indexRouter.get('/ready',ready);

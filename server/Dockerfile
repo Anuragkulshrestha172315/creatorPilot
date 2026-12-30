@@ -1,12 +1,22 @@
-FROM node:22-alpine
-
+FROM node:22-alpine AS development
 WORKDIR /app
-
 COPY package*.json ./
 RUN npm ci
-
-COPY . .
-
+COPY tsconfig.json ./
+COPY src ./src
 EXPOSE 5000
-
 CMD ["npm", "run", "dev"]
+
+FROM development AS build
+RUN npm run build && npm prune --omit=dev
+
+FROM node:22-alpine AS production
+ENV NODE_ENV=production PORT=5000
+WORKDIR /app
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+USER node
+EXPOSE 5000
+HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/v1/ready').then(r=>process.exit(r.ok?0:1))"
+CMD ["node","dist/server.js"]

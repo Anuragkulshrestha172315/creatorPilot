@@ -1,71 +1,15 @@
 # CreatorPilot
 
-CreatorPilot is being built as a thoughtful workspace for independent video creators. The current app includes its editorial homepage and Phase A email/password authentication.
+Connect a public YouTube channel, import comments and transcripts, analyze questions, save ideas and draft scripts. The dashboard also includes writing style, revisions, research chat, account exports and optional test subscriptions.
 
-## Requirements
+## Development
 
-- Node.js 22 or newer
-- npm
-- MongoDB Atlas connection string
-- Docker and Docker Compose (optional)
+Use Node 22, MongoDB with transactions (replica set or Atlas), and Redis 7. Install dependencies with `npm ci` in each app directory. Configure the server using the variable names in `server/.env.example`. Keep actual values private. Run `npm run dev` in each directory or use the development Compose file. The client at http://localhost:5173 proxies API requests to port 5000. Use a test SMTP inbox for verification and password reset. The server never prints sign-in links.
 
-## Configure the server
+The API uses one worker for imports and insights and another for writing. Reserve separate Mongo and Redis instances per environment. Configure YouTube Data API access for channel imports, Gemini for analysis and writing, and optional caption authorization for owner downloads. Pasted transcripts work without the caption grant.
 
-Copy `server/.env.example` to `server/.env`, then set the MongoDB URI and two different, unique random token secrets (at least 32 characters each). Production rejects the example secret placeholders. Keep `server/.env` private and out of version control.
+## Verification
 
-Email is optional in development: when SMTP is not configured, verification and reset links are written to the server console. Production requires the complete SMTP configuration and `CLIENT_URL`.
+Run `bash scripts/check.sh` with local Redis available. The optional `bash scripts/integration.sh` requires compiled server files and a disposable MongoDB replica on 127.0.0.1 port 27029. It uses only random test databases. For the replica, start an empty MongoDB 8 instance on that port with replica set name pilot and initialize it with a single localhost member.
 
-## Run locally with npm
-
-In one terminal:
-
-```sh
-cd server
-npm ci
-npm run dev
-```
-
-In another terminal:
-
-```sh
-cd client
-npm ci
-npm run dev
-```
-
-Open the Vite URL shown by the client, usually <http://localhost:5173>. Vite proxies `/api` requests to the server at `http://localhost:5000`.
-
-## Phase A email authentication
-
-The API is mounted at `/api/v1/auth`:
-
-- `POST /register`, `POST /verify-email`, `POST /resend-verification`
-- `POST /login`, `POST /refresh`, `POST /logout`, `GET /me`
-- `POST /forgot-password`, `POST /reset-password`
-
-Registration requires email verification before login. Access tokens stay in client memory. Refresh tokens rotate in an HttpOnly cookie; only SHA-256 token hashes are persisted. Google sign-in is not part of Phase A.
-
-## Health check and Docker Compose
-
-`GET /api/v1/health` remains available and reports the MongoDB connection. Compose keeps the existing client, server, and Redis services; MongoDB remains external.
-
-```sh
-docker compose up --build
-```
-
-The client is available at `http://localhost:5173`, the API at `http://localhost:5000`, and Redis at `localhost:6379`.
-
-## Checks
-
-```sh
-cd server
-npm run typecheck
-npm test
-npm run build
-
-cd ../client
-npm run typecheck
-npm run build
-```
-
-The server tests exercise token utilities and request validation without connecting to a database.
+See [project context](CLAUDE.md), [specification](CreatorPilot_Complete_Spec.md) and [release checklist](RELEASE.md).

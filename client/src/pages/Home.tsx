@@ -5,17 +5,17 @@ const principles = [
   {
     number: '01',
     title: 'Video ideas',
-    description: 'We’re building tools to help explore ideas for your next YouTube video.',
+    description: 'Find recurring questions and see the comments behind each idea.',
   },
   {
     number: '02',
     title: 'Scripts',
-    description: 'Script support is being planned to help shape each story.',
+    description: 'Draft a script in your own voice and compare revisions.',
   },
   {
     number: '03',
-    title: 'Titles & descriptions',
-    description: 'Tools for writing titles and descriptions are in development.',
+    title: 'Research chat',
+    description: 'Ask about your audience and follow the links back to the evidence.',
   },
 ];
 
@@ -61,14 +61,13 @@ export default function Home() {
               <em className="text-clay">creators.</em>
             </h1>
             <p className="mt-[27px] max-w-[475px] text-sm leading-[1.85] text-muted sm:text-[15px]">
-              CreatorPilot is being built as an AI assistant for YouTube creators, with planned
-              support for video ideas, scripts, titles and descriptions.
+              Turn audience questions into video ideas and scripts, with links back to the comments that inspired them.
             </p>
             <a
               className="mt-[30px] inline-flex items-center gap-[18px] border-b border-[#9b9b8e] pb-[7px] text-xs font-bold text-ink no-underline hover:border-clay focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay focus-visible:outline-offset-4"
               href="#approach"
             >
-              What we’re building
+              How it works
               <span className="text-base text-clay" aria-hidden="true">↘</span>
             </a>
           </div>
@@ -117,7 +116,7 @@ export default function Home() {
         >
           <div>
             <p className="text-[10px] font-bold uppercase leading-relaxed tracking-[0.15em] text-forest">
-              What we’re building
+              How it works
             </p>
             <h2 id="approach-title" className="mt-[25px] font-display text-[clamp(37px,4.5vw,54px)] font-normal leading-[1.08] tracking-[-0.055em]">
               Plan each
@@ -125,8 +124,7 @@ export default function Home() {
               <em className="text-clay">YouTube video.</em>
             </h2>
             <p className="mt-5 max-w-[370px] text-[13px] leading-[1.8] text-muted">
-              CreatorPilot is being built to help with the steps behind a video: finding an idea,
-              shaping a script, and preparing its title and description.
+              Connect a channel, import comments and add transcripts. See what your audience asks for before you start writing.
             </p>
           </div>
 
@@ -152,6 +150,7 @@ export default function Home() {
           <a className="font-display text-[17px] font-semibold tracking-[-0.045em] text-ink no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay focus-visible:outline-offset-4" href="/">
             CreatorPilot
           </a>
+          <Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>
           <span className="basis-full font-display text-[13px] italic sm:basis-auto">
             Make room for the work that matters.
           </span>
