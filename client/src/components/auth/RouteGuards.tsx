@@ -31,6 +31,11 @@ export function ProtectedRoute() {
 }
 
 export function GuestRoute() {
+  const { from, resume } = useLocation().state ?? {};
+  const destination =
+    typeof from === 'string' && /^\/(?:mine|scripts|video|channel|dashboard)(?:\/|$)/.test(from)
+      ? from
+      : '/mine';
   const { accessToken, initialized, initializationError } = useAppSelector((state) => state.auth);
 
   if (!initialized) {
@@ -41,5 +46,5 @@ export function GuestRoute() {
     return <AuthLoading retryRequired />;
   }
 
-  return accessToken ? <Navigate to="/dashboard" replace /> : <Outlet />;
+  return accessToken ? <Navigate to={destination} replace state={{ resume }} /> : <Outlet />;
 }

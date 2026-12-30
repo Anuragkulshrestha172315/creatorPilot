@@ -11,6 +11,8 @@ import { formatDateTime } from './DashboardUI';
 import './dashboard.css';
 
 const primaryNavigation = [
+  { to: '/', label: 'Discover channels', icon: 'overview', end: true },
+  { to: '/mine', label: 'My YouTube', icon: 'videos', end: true },
   { to: '/dashboard', label: 'Overview', icon: 'overview', end: true },
   { to: '/dashboard/videos', label: 'Videos', icon: 'videos', end: false },
   { to: '/dashboard/insights', label: 'Insights', icon: 'insights', end: false },

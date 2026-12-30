@@ -5,7 +5,11 @@ import CheckEmailPage from './pages/CheckEmailPage';
 import DashboardLayout from './components/dashboard/DashboardLayout';
 import DashboardPage from './pages/DashboardPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import Home from './pages/Home';
+import { Discover, Explorer } from './explorer/Explorer';
+import ChannelPage from './explorer/ChannelPage';
+import VideoPage from './explorer/VideoPage';
+import Writing from './explorer/Writing';
+import Owner from './explorer/Owner';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
@@ -22,9 +26,15 @@ import ChatPage from './pages/ChatPage';
 export default function App() {
   return (
     <Routes>
-      <Route path="/terms" element={<LegalPage/>}/>
-      <Route path="/privacy" element={<LegalPage privacy/>}/>
-      <Route path="/" element={<Home />} />
+      <Route path="/terms" element={<LegalPage />} />
+      <Route path="/privacy" element={<LegalPage privacy />} />
+      <Route element={<Explorer />}>
+        <Route index element={<Discover />} />
+        <Route path="channel/:id" element={<ChannelPage />} />
+        <Route path="video/:id" element={<VideoPage />} />
+        <Route path="mine" element={<Owner />} />
+        <Route path="scripts/:id?" element={<Writing />} />
+      </Route>
       <Route element={<GuestRoute />}>
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />

@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { Link, useParams, useLocation } from 'react-router-dom';
+import { useStudio } from '../services/studioApi';
+import { useAppSelector } from '../store/hooks';
+import { Editor, Style } from '../pages/ScriptsPage';
+import { date, Icon, Login } from './UI';
+import '../components/dashboard/dashboard.css';
+
+type Draft = { _id: string; title: string; updatedAt: string };
+export function Composer({ videoId, page, ids }: { videoId?: string; page?: string; ids?: string[] }) {
+  const user = useAppSelector((s) => s.auth.user);
+  const resume = useLocation().state?.resume;
+  const [topic, setTopic] = useState(resume?.topic ?? '');
+  const [length, setLength] = useState(resume?.length ?? 'medium');
+  const { act, busy, status, output } = useStudio<never>('');
+  const [regenerate, setRegenerate] = useState(false);
+  return (
+    <form
+      className="xp-compose"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (user) void act('explore/scripts', 'POST', { topic, length, videoId, page, ids, regenerate });
+      }}
+    >
+      {!videoId && (
+        <label>
+          Video topic
+          <textarea
+            rows={4}
+            required
+            maxLength={350}
+            placeholder="What should viewers learn or experience?"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+          />
+        </label>
+      )}
+      <label>
+        Script length
+        <select value={length} onChange={(e) => setLength(e.target.value)}>
+          <option value="short">Short</option>
+          <option value="medium">Medium</option>
+          <option value="long">Long</option>
+        </select>
+      </label>
+      {user ? (
+        <>
+          <label>
+            <input type="checkbox" checked={regenerate} onChange={(e) => setRegenerate(e.target.checked)} />{' '}
+            Write a fresh version
+          </label>
+          <button
+            className="xp-btn primary"
+            disabled={busy || (!!videoId && !ids?.length) || (!videoId && !topic.trim())}
+          >
+            <Icon name="spark" />
+            {busy ? 'Working…' : videoId ? 'Generate follow-up' : 'Generate script'}
+          </button>
+          {status}
+          {output.scriptId && (
+            <Link className="xp-back" to={'/scripts/' + output.scriptId}>
+              Open saved script <Icon name="arrow" />
+            </Link>
+          )}
+        </>
+      ) : (
+        <Login label="Sign in to generate" resume={{ topic, length, videoId, page, ids }} />
+      )}
+    </form>
+  );
+}
+export default function Writing() {
+  const { id } = useParams();
+  const user = useAppSelector((s) => s.auth.user);
+  const { data, status } = useStudio<Draft[]>(user ? 'scripts' : '');
+  return (
+    <>
+      <div className="xp-intro">
+        <div>
+          <h1>Scripts</h1>
+          <p>
+            Start from a topic or select audience requests on any <Link to="/">video</Link>.
+          </p>
+        </div>
+        {id && (
+          <Link className="xp-btn" to="/scripts">
+            <Icon name="plus" />
+            New script
+          </Link>
+        )}
+      </div>
+      <div className="xp-columns">
+        <div>
+          {id && user ? (
+            <div className="studio">
+              <Editor key={id} id={id} />
+            </div>
+          ) : (
+            <div className="xp-box">
+              <h2>New video</h2>
+              <Composer />
+            </div>
+          )}
+          {user && (
+            <div className="studio xp-box">
+              <Style />
+            </div>
+          )}
+        </div>
+        <aside className="xp-box">
+          <h2>Draft library</h2>
+          {user ? status : <p>Sign in to save, edit and review scripts.</p>}
+          {data && !data.length && <p>Generated scripts will appear here.</p>}
+          {data?.map((d) => (
+            <Link className="xp-draft" key={d._id} to={'/scripts/' + d._id}>
+              {d.title}
+              <small>{date(d.updatedAt)}</small>
+            </Link>
+          ))}
+        </aside>
+      </div>
+    </>
+  );
+}

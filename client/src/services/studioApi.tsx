@@ -82,7 +82,7 @@ export function Evidence({ items }: { items: Source[] }) {
       <summary>View sources</summary>
       {items.map((s) => (
         <blockquote key={s.type + s.id}>
-          {s.text} <Link to={'/dashboard/videos/' + s.videoId}>Open video ↗</Link>
+          {s.text} <Link to={'/video/' + s.videoId}>Open video ↗</Link>
         </blockquote>
       ))}
     </details>

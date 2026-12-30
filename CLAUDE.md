@@ -12,9 +12,18 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-The local branch `feature/creatorpilot-studio` implements the main workflow from account creation and channel import through audience insights, ranked ideas, style profiles, draft editing, feedback and sourced chat. Read [the project specification](CreatorPilot_Complete_Spec.md) and [release checklist](RELEASE.md) before release. This is a local release candidate with outstanding launch checks. No production rollout has taken place.
+The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The current studio replaces that landing experience while preserving access to the older workspace.
 
-The following history records the original milestones. The current implementation adds user-scoped RTK Query endpoints, a second BullMQ worker for writing tasks, account controls, usage reservations, optional Razorpay test checkout and Google identity. The caption grant and sign-in client are separate.
+### Channel explorer
+
+- Discover at / uses a shuffled pool from YouTube mostPopular (IN by default), search by name, handles and links. /channel/:id provides public counts, observations for the past 30 days, paginated uploads, most-viewed search and upload charts. /video/:id displays the player, metadata, public totals and comment analysis. Request detection uses wording and can miss languages or misclassify comments. Visitors can review all comments in the current page and select up to eight.
+- /mine uses a separate user-initiated Google read-only grant for owned channels, subscriptions, visible subscribers and authorized daily reports. Report access stays in React memory within the explorer. The public client ID uses GOOGLE_SIGN_IN_CLIENT_ID with GOOGLE_CLIENT_ID fallback. Configure the authorized JavaScript origin, YouTube Data API, YouTube Analytics API and test users. Never store or log report access tokens.
+- /scripts handles original topics and /scripts/:id reuses the editor. Authenticated users can run AI reviews on a page of up to 100 comments plus title and description, or draft a follow-up directly from server-validated comment IDs. No footage analysis. The previous private workspace is available at /dashboard. Settings, quota reservations, revisions, exports and deletion remain available.
+- Public API under /api/v1/explore includes GET /channels?q=, /channels/:id, /channels/:id/videos, /videos/:id and /videos/:id/comments. The last two list endpoints support YouTube page tokens. POST /videos/:id/review and POST /scripts require authentication and use writing jobs. Public API responses have a bounded 10-minute server cache. Private reports go directly to Google from the browser.
+- This machine already had a different project on port 5173. Use the alternate Compose command in README.md for the current copy at http://localhost:5174. Do not change the unrelated running copy.
+- Verified live discovery, handle lookup, uploads pagination, top videos, public video details and comments, Google button rendering, desktop and mobile layout. Mocked account, subscription and analytics responses covered the private views. Mocked writing outputs covered both script paths, citations, isolation and persistence. Real Google consent, paid Gemini calls and deployment remain unverified. See RELEASE.md for launch dependencies.
+
+## Earlier implementation history
 
 ### Completed
 

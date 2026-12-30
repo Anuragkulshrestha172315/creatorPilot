@@ -17,6 +17,12 @@ export default function LegalPage({ privacy = false }: { privacy?: boolean }) {
             own.
           </p>
           <p>
+            My YouTube reads your subscriptions, visible subscribers and analytics directly from Google.
+            The browser keeps the read-only access token in memory for your studio visit. Close private
+            reports to clear that session. Public channel counts are recorded on days when channels are
+            viewed, with a 30-day history.
+          </p>
+          <p>
             When you request AI assistance, relevant text is sent to Google Gemini. Avoid submitting sensitive
             material. You can remove caption access, export your data or delete your account in Settings.
           </p>

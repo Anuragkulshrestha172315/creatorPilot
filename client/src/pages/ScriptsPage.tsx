@@ -7,7 +7,7 @@ type Profile = {
 };
 type Draft = { _id: string; title: string; content: string; evidence: Source[]; updatedAt: string };
 
-function Style() {
+export function Style() {
   const { data, busy, act, status } = useStudio<Profile>('style-profile');
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -70,7 +70,7 @@ function Style() {
     </details>
   );
 }
-function Editor({ id }: { id: string }) {
+export function Editor({ id }: { id: string }) {
   const path = 'scripts/' + id;
   const { data, busy, act, status, output } = useStudio<Draft>(path);
   const [text, setText] = useState<string>();
@@ -103,7 +103,11 @@ function Editor({ id }: { id: string }) {
     <article>
       <h2>{data.title}</h2>
       <p>Verify all facts, numbers and quotations before recording.</p>
-      <Evidence items={data.evidence} />
+      {data.evidence.length > 0 ? (
+        <Evidence items={data.evidence} />
+      ) : (
+        <p>Original topic · No comment sources</p>
+      )}
       <label>
         Draft
         <textarea
@@ -146,7 +150,12 @@ function Editor({ id }: { id: string }) {
       <button
         className="quiet"
         disabled={busy}
-        onClick={() => confirm('Delete draft?') && act(path, 'DELETE')}
+        onClick={() =>
+          confirm('Delete draft?') &&
+          act(path, 'DELETE').then((result) => {
+            if (result && location.pathname.startsWith('/scripts/')) location.replace('/scripts');
+          })
+        }
       >
         Delete
       </button>

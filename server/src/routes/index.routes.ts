@@ -1,3 +1,4 @@
+import { exploreRouter } from './explore.routes.js';
 import { ready } from '../controller/readiness.controller.js';
 import { Router } from 'express';
 import { getHealth } from '../controller/health.controller.js';
@@ -41,3 +42,4 @@ indexRouter.patch(
 indexRouter.delete('/account', createUserRateLimiter(5), account.erase);
 indexRouter.use('/billing', billingRouter);
 indexRouter.get('/ready', ready);
+indexRouter.use('/explore',exploreRouter);

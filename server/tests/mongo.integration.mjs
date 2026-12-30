@@ -91,6 +91,23 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
     assert.equal(await dao.task(other, record.id), null);
     return (await dao.task(userId, record.id)).result;
   }
+  const review = await run('review', {
+    title: 'Video',
+    description: 'Setup',
+    sources: [{ id: 'c1', text: 'Which microphone?' }],
+  });
+  assert.equal(review.ids, 'c1');
+  const original = { title: 'Understanding studio light', length: 'medium', evidence: [] };
+  const first = await run('original', original);
+  const second = await run('original', original);
+  assert.equal(String(first.scriptId), String(second.scriptId));
+  const sequel = await run('followup', {
+    ...original,
+    evidence: [{ type: 'comment', id: 'c1', videoId, text: 'Which microphone?' }],
+  });
+  assert.notEqual(String(first.scriptId), String(sequel.scriptId));
+  assert.equal((await dao.script(userId, sequel.scriptId)).evidence[0].id, 'c1');
+  assert.equal(await dao.script(other, sequel.scriptId), null);
   await run('style', { videoIds: [videoId], text: '' });
   assert.equal((await dao.profile(userId)).profile.fields.tone, 'Test tone');
   const args = { ideaId: String(idea._id), length: 'short' };

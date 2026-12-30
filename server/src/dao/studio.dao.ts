@@ -205,6 +205,41 @@ export async function processTask(userId: string, _id: string, model: string, ge
       await Task.updateOne({ userId, _id }, { result }, { session });
     });
   }
+  if (job.feature === 'review') {
+    const sources = input.sources as { id: string; text: string }[];
+    const sourceHash = hash(['review1', model, input]);
+    const prior = await Task.findOne({
+      userId,
+      feature: 'review',
+      status: 'completed',
+      'result.sourceHash': sourceHash,
+      ...visible(),
+    }).lean();
+    if (prior) return complete(async () => prior.result);
+    const review = await generate(
+      'Review the video title, description and audience comments. You have not seen the footage. Identify a recurring viewer need, unanswered questions and a specific follow-up angle. Mark any inference. If unsupported, say insufficient evidence. Return comma-separated zero-based indices of supporting comments in ids, or none.',
+      {
+        title: input.title,
+        description: input.description,
+        comments: sources.map((s, id) => ({ id, text: s.text })),
+      },
+      ['need', 'questions', 'angle', 'ids'],
+      900,
+    );
+    const references = sources.filter((_, i) => review.ids.split(',').some((id) => id.trim() === String(i)));
+    return complete(async () =>
+      references.length
+        ? {
+            ...review,
+            ids: references
+              .map((s) => s.id)
+              .slice(0, 8)
+              .join(','),
+            sourceHash,
+          }
+        : { need: 'Not enough evidence in these comments.', ids: '', sourceHash },
+    );
+  }
   if (job.feature === 'feedback') {
     const draft = await script(userId, input.scriptId);
     if (!draft) throw new AppError(404, 'Draft unavailable.');
@@ -296,24 +331,49 @@ export async function processTask(userId: string, _id: string, model: string, ge
       return { saved: true };
     });
   }
-  const idea = await Idea.findOne({ userId, _id: input.ideaId, state: 'saved', ...visible() }).lean();
+  const fromExplorer = job.feature === 'original' || job.feature === 'followup';
+  const idea = fromExplorer
+    ? {
+        _id: undefined,
+        title: input.title as string,
+        need:
+          job.feature === 'followup'
+            ? 'Answer the specific requests in the selected comments on the previous video.'
+            : 'Create an original video about this topic.',
+        angle:
+          job.feature === 'followup'
+            ? 'Write a standalone sequel. Address each request with a concrete example or demonstration.'
+            : 'Teach the viewer through a concrete example.',
+        evidence: input.evidence as Evidence[],
+        expiresAt: job.feature === 'followup' ? new Date(+job.createdAt + month - 600000) : manualExpiry,
+      }
+    : await Idea.findOne({ userId, _id: input.ideaId, state: 'saved', ...visible() }).lean();
   if (!idea) throw new AppError(404, 'Saved idea not found.');
   const style = await Style.findOne({ userId, ...visible() }).lean();
   const cap = lengths[input.length as keyof typeof lengths];
-  const sourceHash = hash([
+  const fingerprint = hash([
     'script2',
     model,
     idea._id,
-    idea.expiresAt,
+    fromExplorer ? [job.feature, idea.title, idea.evidence] : idea.expiresAt,
     style?.expiresAt,
     style?.fields,
     cap,
     input.regenerate ? _id : null,
   ]);
+  // Expired scripts may contain edits. Keep their rows intact when starting a new draft.
+  const existing = await Script.findOne({ userId, sourceHash: fingerprint }, 'expiresAt').lean();
+  const sourceHash =
+    existing?.expiresAt && +existing.expiresAt <= Date.now()
+      ? hash([fingerprint, job.createdAt.toISOString().slice(0, 10)])
+      : fingerprint;
   const cached = await Script.findOne({ userId, sourceHash, ...visible() }).lean();
   if (cached) return complete(async () => ({ scriptId: cached._id }));
   const draft = await generate(
-    'Write a complete video script under ' +
+    (fromExplorer
+      ? 'Write an original, ready-to-record narration with a compelling hook and specific steps. Use the title as the topic and address every audience request in sources. Do not imitate the original creator or claim to be them. '
+      : '') +
+      'Write a complete video script under ' +
       (cap - 120) +
       ' characters total. Mark factual claims for verification.',
     {

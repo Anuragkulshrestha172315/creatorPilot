@@ -40,7 +40,7 @@ export default function RegisterPage() {
     <AuthShell
       eyebrow="Start with an idea"
       title="Create your account"
-      description="A place for the work behind your next video."
+      description="Create scripts from real audience questions."
     >
       <GoogleLogin/>
       <form className="space-y-5" onSubmit={submit} noValidate>

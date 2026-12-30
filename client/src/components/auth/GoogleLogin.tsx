@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+
 import { authApi } from '../../services/authApi';
 import { useAppDispatch } from '../../store/hooks';
 import { setCredentials } from '../../features/auth/authSlice';
@@ -7,6 +7,7 @@ import { getApiErrorDetails } from '../../utils/apiErrors';
 import AuthFeedback from './AuthFeedback';
 type Google = {
   accounts: {
+    oauth2?: import('../../explorer/Owner').OAuth;
     id: {
       initialize: (options: { client_id: string; callback: (input: { credential: string }) => void }) => void;
       renderButton: (node: HTMLElement, options: { theme: string; size: string }) => void;
@@ -23,7 +24,6 @@ export default function GoogleLogin() {
   const config = authApi.useGoogleConfigQuery();
   const [login] = authApi.useGoogleLoginMutation();
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
   const [error, setError] = useState('');
   const clientId = config.data?.data.clientId;
   useEffect(() => {
@@ -38,7 +38,6 @@ export default function GoogleLogin() {
           try {
             const response = await login({ credential }).unwrap();
             dispatch(setCredentials(response.data));
-            navigate('/dashboard', { replace: true });
           } catch (e) {
             setError(getApiErrorDetails(e, 'Google sign-in failed.').message);
           }
@@ -58,11 +57,12 @@ export default function GoogleLogin() {
       active = false;
       script.remove();
     };
-  }, [clientId, login, navigate, dispatch]);
+  }, [clientId, login, dispatch]);
   if (!clientId) return null;
   return (
     <div className="mb-5">
-      <div ref={root} />
+      <div className="xp-google" ref={root} />
+      <div className="xp-divider">or use email</div>
       {error && <AuthFeedback kind="error" message={error} />}
     </div>
   );

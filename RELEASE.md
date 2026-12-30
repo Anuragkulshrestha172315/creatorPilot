@@ -26,7 +26,7 @@ For rollback, suspend ingress and drain active workers. Restore the prior image 
 
 ## Optional Google identity
 
-Set GOOGLE_SIGN_IN_CLIENT_ID to the Web client ID registered for the browser origin. Keep it separate from the YouTube authorization client. Check Google Identity Services popup login, returning login, wrong audience and expired tokens, matching verified accounts and normal password sign-in. Automatic linking requires a verified local email and Google authority over that email through Gmail or Workspace. A Google-only user can establish a password through the reset flow before deleting the account.
+Set GOOGLE_SIGN_IN_CLIENT_ID to the Web client ID registered for the browser origin. A dedicated client ID is preferred. If absent, the Google Web client configured for YouTube is reused. Identity, read-only reports and caption permissions have separate flows. Check Google Identity Services popup login, returning login, wrong audience and expired tokens, matching verified accounts and normal password sign-in. Automatic linking requires a verified local email and Google authority over that email through Gmail or Workspace. A Google-only user can establish a password through the reset flow before deleting the account.
 
 Run `bash scripts/container-smoke.sh` to build both images, run them on an internal Docker network with disposable MongoDB and Redis, and exercise API and browser routes through Nginx.
 

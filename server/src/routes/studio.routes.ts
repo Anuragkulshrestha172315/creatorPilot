@@ -14,7 +14,7 @@ studioRouter.get('/ideas', c.list);
 studioRouter.post('/ideas/generate', createUserRateLimiter(15), c.generate);
 studioRouter.patch('/ideas/:id', c.update);
 
-const enqueue = studioJobs(env.REDIS_URL, env.GEMINI_API_KEY, env.GEMINI_MODEL);
+export const enqueue = studioJobs(env.REDIS_URL, env.GEMINI_API_KEY, env.GEMINI_MODEL);
 const w = createWritingController({ dao, enqueue });
 const expensive = createUserRateLimiter(30);
 studioRouter.use(['/style-profile', '/scripts', '/writing-jobs'], authenticate, createUserRateLimiter(300));

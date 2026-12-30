@@ -371,7 +371,7 @@ export const resetPassword: RequestHandler = asyncHandler<ParamsDictionary, unkn
   },
 );
 
-const googleClientId = process.env.GOOGLE_SIGN_IN_CLIENT_ID?.trim() ?? '';
+const googleClientId = process.env.GOOGLE_SIGN_IN_CLIENT_ID?.trim() || env.GOOGLE_CLIENT_ID || '';
 const verifyGoogle = createIdentityVerifier(googleClientId);
 export const googleConfig: RequestHandler = (_req, res) => {
   res.json(apiResponse({ message: 'Sign-in options.', data: { clientId: googleClientId } }));
