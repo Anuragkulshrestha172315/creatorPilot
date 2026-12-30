@@ -29,5 +29,6 @@ export default function AccountControls(){
  const result=await act('account','DELETE',Object.fromEntries(new FormData(e.currentTarget))) as {revoked:boolean}|null;
  if(result){alert(result.revoked?'Account deleted.':'Account deleted. Revoke access from your Google account.');location.replace('/')}}}>
  <label>Confirm password<input name="password" type="password" autoComplete="current-password" required/></label><button disabled={busy}>Delete permanently</button></form></details>
- {status}</article></section>
+ {status}</article><TestBilling/></section>
 }
+import TestBilling from './TestBilling';

@@ -1,3 +1,4 @@
+import {billing} from './routes/billing.routes.js';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -26,6 +27,7 @@ app.use(
   }),
 );
 app.use(morgan(':method :status :response-time ms'));
+app.post('/api/v1/billing/webhook',express.raw({type:'application/json',limit:'128kb'}),billing.webhook);
 const transcriptPath = /^\/api\/v1\/channel\/videos\/[^/]+\/transcript\/?$/u;
 app.use(
   express.json({

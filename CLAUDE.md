@@ -308,3 +308,7 @@ Scripts retain 20 revisions with explicit restore. Review uses saved text. Chat 
 ### Add account controls, data lifecycle and usage reservations
 
 Account routes support name, password, export, usage and confirmed deletion. Mongo transactions serialize reservations. Failed attempts count. Production requires configured quotas. Real revocation, concurrency and deletion need isolated verification. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Add test-only Razorpay subscriptions and signed webhook processing
+
+Settings checkout uses configured plan IDs and labels. Webhook state governs usage reservations. Verified signatures and test fixtures. Sandbox provider checkout pending. Server tests with Redis, both typechecks and builds, and diff check passed.

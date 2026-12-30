@@ -27,3 +27,5 @@ indexRouter.get('/account/export',createUserRateLimiter(4),account.export);
 indexRouter.patch('/account',account.rename);
 indexRouter.patch('/account/password',createUserRateLimiter(5),newPasswordValidator(),validateRequest,account.password);
 indexRouter.delete('/account',createUserRateLimiter(5),account.erase);
+import {billingRouter} from './billing.routes.js';
+indexRouter.use('/billing',billingRouter);

@@ -1,3 +1,4 @@
+import {Subscription} from '../models/Billing.js';
 import mongoose,{Types} from 'mongoose';
 import {UserModel} from '../models/User.js';
 import {Usage} from '../models/Usage.js';
@@ -28,7 +29,9 @@ export async function usage(userId:string,session:mongoose.ClientSession|null=nu
  const daily=await Usage.countDocuments(filter).session(session);
  const monthly=await Usage.countDocuments({userId,createdAt:{$gte:start}}).session(session);
  const chat=await Usage.countDocuments({...filter,feature:'chat'}).session(session);
- return {daily,monthly,chat,limits:limits()};
+ const active=await Subscription.findOne({userId,status:'active',currentPeriodEnd:{$gt:now}}).session(session).lean();
+ const plan=active?.plan;
+ return {daily,monthly,chat,limits:limits(plan==='monthly'||plan==='yearly'?plan.toUpperCase()+'_':'')};
 }
 export const reserve=(userId:string,feature:string,model:string)=>mongoose.connection.transaction(async session=>{
  // Serialize reservations for this account, including concurrent API and worker calls.
