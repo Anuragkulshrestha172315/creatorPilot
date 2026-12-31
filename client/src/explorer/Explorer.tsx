@@ -1,3 +1,5 @@
+import { AccountPreferences, discoveryDefaults, usePreferences } from './Preferences';
+import { useScrollTo } from './ScrollMotion';
 import { useCopy } from './ScriptLanguage';
 import { IdeaShelf } from './Ideas';
 import { Following } from './Following';
@@ -23,9 +25,6 @@ export function Explorer() {
   useEffect(() => {
     update({ token: '', channelId: '' });
   }, [user?.id]);
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
   return (
     <div className="xp">
       <header>
@@ -68,11 +67,13 @@ export function Explorer() {
           </div>
         </div>
       </header>
-      <Comparison key={user?.id}>
-        <main className="xp-shell" key={pathname}>
-          <Outlet context={{ ...session, update }} />
-        </main>
-      </Comparison>
+      <AccountPreferences key={user?.id}>
+        <Comparison>
+          <main className="xp-shell" key={pathname}>
+            <Outlet context={{ ...session, update }} />
+          </main>
+        </Comparison>
+      </AccountPreferences>
       <BackToTop />
       <footer className="xp-shell xp-row">
         <span>CreatorPilot · Data from YouTube</span>
@@ -92,6 +93,7 @@ function shuffled<T>(list: T[]) {
   return copy;
 }
 export function Discover() {
+  const scrollTo = useScrollTo();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
   const [input, setInput] = useState(q);
@@ -99,11 +101,15 @@ export function Discover() {
   const navigate = useNavigate();
   const direct = /^(?:@|UC[\w-]{22}$|(?:https?:\/\/)?(?:www\.)?youtube\.com\/)/i.test(q);
   const channels = direct || params.get('tab') === 'channels';
-  const [length, setLength] = useState('any');
+  const prefs = usePreferences();
+  const defaults = prefs.discovery ?? discoveryDefaults;
+  const [lengthOverride, setLength] = useState<string>();
+  const length = lengthOverride ?? (q ? 'any' : defaults.duration);
   const channelResult = explorer.useDiscoveryInfiniteQuery(q, { skip: !channels });
   const feed = explorer.useFeedInfiniteQuery(q, { skip: channels });
   const result = channels ? channelResult : feed;
-  const [sort, setSort] = useState('random');
+  const [sortOverride, setSort] = useState<string>();
+  const sort = sortOverride ?? (q ? 'random' : defaults.sort);
   const [order, shuffle] = useState(() => shuffled(Array.from({ length: 50 }, (_, i) => i)));
   const [limit, more] = useState(9);
   useEffect(() => more(9), [q, channels, sort, length]);
@@ -148,7 +154,8 @@ export function Discover() {
       </article>
     ));
   const signedIn = useAppSelector((s) => !!s.auth.user);
-  const home = !q && !channels && signedIn;
+  if (!q && prefs.loading) return <Skeleton shape="videos" />;
+  const home = !q && !channels && signedIn && defaults.subscriptions;
   const total = channels ? cards.length : videos.length;
   return (
     <>
@@ -157,7 +164,21 @@ export function Discover() {
           <h1>Discover</h1>
           <p>
             Find videos, compare results and plan your next script.{' '}
-            {home && <a href="#subscriptions">Your subscriptions ↓</a>}
+            {home && (
+              <a
+                href="#subscriptions"
+                onClick={(e) => {
+                  if (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+                  const section = document.getElementById('subscriptions');
+                  if (!section) return;
+                  e.preventDefault();
+                  section.focus({ preventScroll: true });
+                  scrollTo(section);
+                }}
+              >
+                Your subscriptions ↓
+              </a>
+            )}
           </p>
         </div>
         <form
@@ -173,8 +194,8 @@ export function Discover() {
               return;
             }
             more(9);
-            setSort('random');
-            setLength('any');
+            setSort(undefined);
+            setLength(undefined);
             setParams(value ? { q: value, ...(channels && !direct ? { tab: 'channels' } : {}) } : {});
           }}
         >
@@ -192,7 +213,7 @@ export function Discover() {
           </button>
         </form>
       </div>
-      {!q && <IdeaShelf />}
+      {!q && defaults.ideas && <IdeaShelf />}
       {q && (
         <div className="xp-row xp-results">
           <h2>Results for “{q}”</h2>
@@ -201,8 +222,8 @@ export function Discover() {
             onClick={() => {
               setParams({});
               setInput('');
-              setLength('any');
-              setSort('random');
+              setLength(undefined);
+              setSort(undefined);
             }}
           >
             Clear search

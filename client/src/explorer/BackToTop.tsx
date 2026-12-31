@@ -1,5 +1,7 @@
+import { useScrollTo } from './ScrollMotion';
 import { useEffect, useState } from 'react';
 export function BackToTop() {
+  const scrollTo = useScrollTo();
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const update = () => setVisible(window.scrollY > Math.min(480, window.innerHeight));
@@ -14,7 +16,7 @@ export function BackToTop() {
       aria-label="Back to top"
       onClick={() => {
         document.querySelector<HTMLElement>('.xp-brand')?.focus({ preventScroll: true });
-        window.scrollTo({ top: 0 });
+        scrollTo(0);
       }}
     >
       <svg
