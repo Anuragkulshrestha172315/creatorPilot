@@ -1,4 +1,5 @@
-import { Queue, Worker } from 'bullmq';
+import { measure } from './usage.service.js';
+import { Queue, Worker, UnrecoverableError } from 'bullmq';
 import type { CommentResource } from '../types/comment.types.js';
 import type * as channelDao from '../dao/channel.dao.js';
 import type * as commentDao from '../dao/comment.dao.js';
@@ -32,26 +33,48 @@ export interface BackgroundJobManager {
 
 const QUEUE_NAME = 'creatorpilot-background';
 
-export const getJobFailure = (error: unknown): {
+export const getJobFailure = (
+  error: unknown,
+): {
   code: 'comments-disabled' | 'video-unavailable' | 'permission-denied' | 'quota-exceeded' | 'upstream-error';
   message: string;
   retryable: boolean;
 } => {
   if (error instanceof AppError) {
     if (error.statusCode === 409) {
-      return { code: 'comments-disabled', message: 'Comments are disabled for this video.', retryable: false };
+      return {
+        code: 'comments-disabled',
+        message: 'Comments are disabled for this video.',
+        retryable: false,
+      };
     }
     if (error.statusCode === 404) {
-      return { code: 'video-unavailable', message: 'The video is no longer available on YouTube.', retryable: false };
+      return {
+        code: 'video-unavailable',
+        message: 'The video is no longer available on YouTube.',
+        retryable: false,
+      };
     }
     if (error.statusCode === 429 || error.message.toLowerCase().includes('quota')) {
-      return { code: 'quota-exceeded', message: 'YouTube data quota is currently unavailable. Try again later.', retryable: false };
+      return {
+        code: 'quota-exceeded',
+        message: 'YouTube data quota is currently unavailable. Try again later.',
+        retryable: false,
+      };
     }
     if (error.statusCode === 403) {
-      return { code: 'permission-denied', message: 'YouTube denied permission to import comments.', retryable: false };
+      return {
+        code: 'permission-denied',
+        message: 'YouTube denied permission to import comments.',
+        retryable: false,
+      };
     }
   }
-  return { code: 'upstream-error', message: 'Comments could not be imported. Try again later.', retryable: true };
+  return {
+    code: 'upstream-error',
+    message: 'Comments could not be imported. Try again later.',
+    retryable: true,
+  };
 };
 
 export const createBackgroundJobs = ({
@@ -59,30 +82,24 @@ export const createBackgroundJobs = ({
   dao,
   youtube,
   gemini,
+  usageModel,
   geminiConfigured = Boolean(gemini),
   queueName = QUEUE_NAME,
 }: {
   redisUrl: string;
   queueName?: string;
-  dao: Pick<
-    typeof channelDao,
-    'findChannelForUser' | 'findVideoForUser' | 'findTranscriptForVideo'
-  > &
+  dao: Pick<typeof channelDao, 'findChannelForUser' | 'findVideoForUser' | 'findTranscriptForVideo'> &
     Pick<
       typeof commentDao,
-      | 'setCommentImportProgress'
-      | 'failCommentImportJob'
-      | 'saveImportedComments'
-      | 'findCommentsForAnalysis'
+      'setCommentImportProgress' | 'failCommentImportJob' | 'saveImportedComments' | 'findCommentsForAnalysis'
     > &
     Pick<
       typeof insightDao,
-      | 'setInsightProgress'
-      | 'saveInsightResult'
-      | 'failInsightJob'
+      'findInsightForUser' | 'setInsightProgress' | 'saveInsightResult' | 'failInsightJob'
     >;
   youtube: Pick<YouTubeService, 'fetchVideoComments'>;
   gemini?: GeminiService;
+  usageModel?: string;
   geminiConfigured?: boolean;
 }): BackgroundJobManager => {
   const queue = new Queue<BackgroundJobData>(queueName, {
@@ -92,7 +109,10 @@ export const createBackgroundJobs = ({
   const logBackgroundErrorOnce = (error: Error) => {
     if (backgroundErrorLogged) return;
     backgroundErrorLogged = true;
-    console.error('Background job error:', error);
+    console.error(
+      'Background job error:',
+      process.env.NODE_ENV === 'production' ? 'Queue operation failed' : error,
+    );
   };
   queue.on('error', logBackgroundErrorOnce);
 
@@ -101,6 +121,16 @@ export const createBackgroundJobs = ({
     async (job) => {
       const data = job.data;
       if (data.kind === 'insight-analysis') {
+        if (dao.findInsightForUser) {
+          const active = await dao.findInsightForUser(data.userId, data.videoId);
+          if (
+            !active ||
+            active.jobId !== job.id ||
+            active.sourceVersion !== data.sourceVersion ||
+            !['queued', 'running'].includes(active.status)
+          )
+            return { analyzed: 0 };
+        }
         await dao.setInsightProgress(
           data.userId,
           data.videoId,
@@ -157,7 +187,7 @@ export const createBackgroundJobs = ({
             likeCount: comment.likeCount,
             replyCount: comment.replyCount,
           });
-          if (cleaned.length >= 200) break;
+          if (cleaned.length >= 150) break;
         }
         if (cleaned.length === 0) {
           await dao.failInsightJob(
@@ -171,17 +201,17 @@ export const createBackgroundJobs = ({
           );
           throw new AppError(409, 'No usable comments are available for analysis.');
         }
-        if (cleaned.length < 3) {
+        if (cleaned.length < 5) {
           await dao.failInsightJob(
             data.userId,
             data.videoId,
             job.id ?? '',
             'too-few-comments',
-            'At least 3 usable comments are needed for audience analysis.',
+            'At least 5 usable comments are needed for audience analysis.',
             false,
             job.attemptsStarted,
           );
-          throw new AppError(409, 'At least 3 usable comments are needed for audience analysis.');
+          throw new AppError(409, 'At least 5 usable comments are needed for audience analysis.');
         }
 
         await dao.setInsightProgress(
@@ -195,11 +225,16 @@ export const createBackgroundJobs = ({
         const transcript = await dao.findTranscriptForVideo(data.userId, data.videoId);
         let generated;
         try {
-          generated = await gemini.analyzeComments({
-            comments: cleaned,
-            transcript: transcript?.text ?? null,
-            videoTitle: video.snippet.title,
-          });
+          const analyze = (report?: (i: number, o: number) => void) =>
+            gemini.analyzeComments({
+              report,
+              comments: cleaned,
+              transcript: transcript?.text ?? null,
+              videoTitle: video.snippet.title,
+            });
+          generated = usageModel
+            ? await measure(data.userId, 'insights', usageModel, analyze)
+            : await analyze();
         } catch (error: unknown) {
           let code: InsightFailureCode = 'upstream-error';
           let message = 'Audience insights could not be generated. Try again later.';
@@ -218,6 +253,17 @@ export const createBackgroundJobs = ({
               retryable = false;
             }
           }
+          if (retryable && job.attemptsStarted < (job.opts.attempts ?? 1)) {
+            await dao.setInsightProgress(
+              data.userId,
+              data.videoId,
+              job.id ?? '',
+              10,
+              'queued',
+              job.attemptsStarted,
+            );
+            throw error;
+          }
           await dao.failInsightJob(
             data.userId,
             data.videoId,
@@ -227,6 +273,7 @@ export const createBackgroundJobs = ({
             retryable,
             job.attemptsStarted,
           );
+          if (!retryable) throw new UnrecoverableError(message);
           throw error;
         }
 
@@ -241,16 +288,15 @@ export const createBackgroundJobs = ({
         const existingIds = new Set(cleaned.map((comment) => comment.id));
         const merged = new Map<string, InsightItem>();
         for (const raw of generated.items.slice(0, 8)) {
-          if (
-            (raw.kind !== 'question' && raw.kind !== 'topic') ||
-            typeof raw.title !== 'string'
-          ) continue;
+          if ((raw.kind !== 'question' && raw.kind !== 'topic') || typeof raw.title !== 'string') continue;
           const title = raw.title.trim().slice(0, 200);
           if (!title) continue;
           const ids = Array.isArray(raw.supportingCommentIds)
-            ? [...new Set(raw.supportingCommentIds.filter((id) =>
-                typeof id === 'string' && existingIds.has(id),
-              ))]
+            ? [
+                ...new Set(
+                  raw.supportingCommentIds.filter((id) => typeof id === 'string' && existingIds.has(id)),
+                ),
+              ]
             : [];
           const key = `${raw.kind}:${title.toLocaleLowerCase()}`;
           const previous = merged.get(key);
@@ -307,10 +353,20 @@ export const createBackgroundJobs = ({
         throw new AppError(409, 'The channel was disconnected or this video is no longer available.');
       }
 
-      await dao.setCommentImportProgress(data.userId, data.videoId, job.id ?? '', 35, 'running', job.attemptsStarted);
+      await dao.setCommentImportProgress(
+        data.userId,
+        data.videoId,
+        job.id ?? '',
+        35,
+        'running',
+        job.attemptsStarted,
+      );
       let comments: CommentResource[];
       try {
-        comments = await youtube.fetchVideoComments(data.videoId, channel.channel.id);
+        const fetchComments = () => youtube.fetchVideoComments(data.videoId, channel.channel.id);
+        comments = usageModel
+          ? await measure(data.userId, 'comments', 'youtube', fetchComments)
+          : await fetchComments();
       } catch (error: unknown) {
         const failure = getJobFailure(error);
         if (!failure.retryable) {
@@ -329,7 +385,14 @@ export const createBackgroundJobs = ({
         throw error;
       }
 
-      await dao.setCommentImportProgress(data.userId, data.videoId, job.id ?? '', 85, 'running', job.attemptsStarted);
+      await dao.setCommentImportProgress(
+        data.userId,
+        data.videoId,
+        job.id ?? '',
+        85,
+        'running',
+        job.attemptsStarted,
+      );
       await dao.saveImportedComments(
         data.userId,
         data.videoId,
@@ -355,7 +418,12 @@ export const createBackgroundJobs = ({
     if (!job) return;
     const data = job.data;
     const canRetry = job.attemptsMade < (job.opts.attempts ?? 1);
-    if (canRetry) return;
+    if (
+      canRetry ||
+      error instanceof UnrecoverableError ||
+      (error instanceof AppError && error.statusCode < 500)
+    )
+      return;
     if (data.kind === 'insight-analysis') {
       if (error.message.includes('disconnected') || error.message.includes('no longer available')) return;
       await dao.failInsightJob(

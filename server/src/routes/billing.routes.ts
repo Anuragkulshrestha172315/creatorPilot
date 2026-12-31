@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import * as dao from '../dao/billing.dao.js';
+import { authenticate } from '../middleware/authenticate.js';
+import { createUserRateLimiter } from '../middleware/channelAccess.js';
+import { createBillingController } from '../controller/billing.controller.js';
+export const billing = createBillingController({ dao });
+export const billingRouter = Router();
+billingRouter.use(authenticate, createUserRateLimiter(30));
+billingRouter.get('/', billing.status);
+billingRouter.post('/subscriptions', billing.start);
+billingRouter.post('/verify', billing.verify);

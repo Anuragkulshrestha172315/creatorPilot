@@ -61,6 +61,7 @@ export default function AuthBootstrap({ children }: AuthBootstrapProps) {
     if (previousUserId.current === userId) return;
     previousUserId.current = userId;
     dispatch(channelApi.util.resetApiState());
+    dispatch(authApi.util.resetApiState());
   }, [dispatch, user?.id]);
 
   useEffect(() => {

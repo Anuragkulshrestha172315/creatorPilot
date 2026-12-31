@@ -110,6 +110,7 @@ const baseDao = (overrides = {}) => ({
   findCommentsForAnalysis: async () => [
     { id: 'comment-a', text: 'What microphone do you use?', likeCount: 4, replyCount: 0 },
     { id: 'comment-b', text: 'Which mic is this?', likeCount: 2, replyCount: 0 },
+    { id: 'd', text: 'What lens?' }, { id: 'e', text: 'Which lights?' },
     { id: 'comment-c', text: 'Please show the camera settings.', likeCount: 1, replyCount: 0 },
   ],
   findInsightForUser: async () => null,
@@ -125,10 +126,11 @@ test('cached completed insight avoids a second Gemini job', async () => {
     comments: [
       ['comment-a', 'What microphone do you use?'],
       ['comment-b', 'Which mic is this?'],
+      ['d', 'What lens?'], ['e', 'Which lights?'],
       ['comment-c', 'Please show the camera settings.'],
     ],
     transcript: null,
-    modelVersion: 'gemini-audience-v1',
+    modelVersion: 'gemini-audience-v2', model: 'gemini-3.1-flash-lite', title: 'Creator setup',
   })).digest('hex');
   const controller = createInsightsController({
     dao: baseDao({
@@ -219,10 +221,35 @@ test('insight analysis reports missing key, no comments and too few comments', a
   const missingKey = await invoke(makeController([
     { id: 'a', text: 'What microphone do you use?', likeCount: 1, replyCount: 0 },
     { id: 'b', text: 'Which camera is this?', likeCount: 1, replyCount: 0 },
+    { id: 'd', text: 'What lens?' }, { id: 'e', text: 'Which lights?' },
     { id: 'c', text: 'How is the audio recorded?', likeCount: 1, replyCount: 0 },
   ], false).analyze, {
     authUser: { id: 'user-a' },
     params: { videoId: 'video_0000001' },
   });
   assert.equal(missingKey.error.statusCode, 503);
+});
+
+test('expired comment imports suppress insight excerpts and prevent provider calls',async()=>{
+ const controller=createInsightsController({
+  dao:baseDao({findCommentImportForUser:async()=>({fetchedAt:new Date(0)}),findInsightForUser:async()=>{throw Error('stale read')}}),
+  geminiConfigured:true,jobs:{}
+ });
+ const req={authUser:{id:'user-a'},params:{videoId:'video_0000001'}};
+ assert.equal((await invoke(controller.getStatus,req)).body.data.status,'not-analyzed');
+ assert.equal((await invoke(controller.analyze,req)).error.statusCode,409);
+});
+
+test('a caption expiring before comments bounds the lifetime of an insight',async()=>{
+ const now=new Date('2026-12-30T12:00:00Z');
+ const captionDate=new Date('2026-12-02T00:00:00Z');
+ let expiry;
+ const controller=createInsightsController({
+  dao:baseDao({findTranscriptForVideo:async()=>({text:'spoken text',updatedAt:captionDate,source:'youtube'}),
+   setInsightJob:async(...args)=>{expiry=args.at(-1)}}),
+  jobs:{enqueueInsightAnalysis:async()=>{}},geminiConfigured:true,now:()=>now
+ });
+ const result=await invoke(controller.analyze,{authUser:{id:'user-a'},params:{videoId:'video_0000001'}});
+ assert.equal(result.statusCode,202);
+ assert.equal(+expiry,+captionDate+30*86400000);
 });

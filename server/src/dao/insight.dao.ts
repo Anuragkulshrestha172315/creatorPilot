@@ -1,3 +1,4 @@
+import { AppError } from '../utils/AppError.js';
 import { Types } from 'mongoose';
 import { InsightModel } from '../models/Insight.js';
 import type { InsightFailureCode, InsightItem, InsightRecord } from '../types/insight.types.js';
@@ -18,11 +19,27 @@ export interface StoredInsight {
   analyzedAt?: Date;
 }
 
-export const findInsightForUser = async (
-  userId: string,
-  videoId: string,
-): Promise<StoredInsight | null> => {
-  const record = await InsightModel.findOne({ userId, videoId }).select('+jobId').exec();
+export const findInsightForUser = async (userId: string, videoId: string): Promise<StoredInsight | null> => {
+  await InsightModel.updateOne(
+    {
+      userId,
+      videoId,
+      status: { $in: ['queued', 'running'] },
+      updatedAt: { $lt: new Date(Date.now() - 600000) },
+    },
+    {
+      $set: {
+        status: 'error',
+        failureCode: 'upstream-error',
+        failureMessage: 'Analysis timed out. Please retry.',
+        retryable: true,
+      },
+    },
+  );
+  const record = await InsightModel.findOne({ userId, videoId, expiresAt: { $gt: new Date() } })
+    .select('+jobId')
+    .lean()
+    .exec();
   if (!record) return null;
   return {
     videoId: record.videoId,
@@ -45,12 +62,14 @@ export const setInsightJob = async (
   sourceVersion: string,
   jobId: string,
   now: Date,
+  expiresAt: Date,
 ): Promise<void> => {
   await InsightModel.findOneAndUpdate(
-    { userId, videoId },
+    { userId, videoId, status: { $nin: ['queued', 'running'] } },
     {
       $set: {
         sourceVersion,
+        expiresAt,
         status: 'queued',
         jobId,
         progress: 0,
@@ -63,7 +82,12 @@ export const setInsightJob = async (
       $setOnInsert: { userId: userObjectId(userId), videoId },
     },
     { upsert: true, runValidators: true },
-  ).exec();
+  )
+    .exec()
+    .catch((error) => {
+      if (error.code === 11000) throw new AppError(429, 'Analysis is already in progress.');
+      throw error;
+    });
 };
 
 export const setInsightProgress = async (
@@ -74,10 +98,7 @@ export const setInsightProgress = async (
   status: 'running' | 'queued',
   attempts: number,
 ): Promise<void> => {
-  await InsightModel.updateOne(
-    { userId, videoId, jobId },
-    { $set: { status, progress, attempts } },
-  ).exec();
+  await InsightModel.updateOne({ userId, videoId, jobId }, { $set: { status, progress, attempts } }).exec();
 };
 
 export const saveInsightResult = async (
@@ -133,6 +154,7 @@ export const listAnalyzedVideosForUser = async (userId: string) => {
     userId,
     status: 'completed',
     analyzedAt: { $exists: true },
+    expiresAt: { $gt: new Date() },
   })
     .sort({ analyzedAt: -1 })
     .limit(50)

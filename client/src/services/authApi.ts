@@ -62,7 +62,7 @@ const isAuthResponse = (value: unknown): value is AuthResponse =>
 const endpointPath = (args: string | FetchArgs): string =>
   typeof args === 'string' ? args : args.url;
 
-const endpointsWithoutRefresh = ['auth/login', 'auth/register', 'auth/refresh'];
+const endpointsWithoutRefresh = ['auth/google','auth/login', 'auth/register', 'auth/refresh'];
 
 export const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
   args,
@@ -119,6 +119,10 @@ export const authApi = createApi({
     }),
     resendVerification: builder.mutation<MessageResponse, { email: string }>({
       query: (body) => ({ url: 'auth/resend-verification', method: 'POST', body }),
+    }),
+    googleConfig: builder.query<ApiResponse<{clientId:string}>,void>({query:()=> 'auth/google'}),
+    googleLogin: builder.mutation<AuthResponse,{credential:string}>({
+      query:body=>({url:'auth/google',method:'POST',body}),
     }),
     login: builder.mutation<AuthResponse, LoginInput>({
       query: (body) => ({ url: 'auth/login', method: 'POST', body }),

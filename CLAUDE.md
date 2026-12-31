@@ -12,11 +12,48 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-**Day 1, Phase A email authentication, Day 3 dashboard UI, Day 4 public YouTube channel integration, Day 5 comments ingestion/video player, Day 6 transcript input, and Day 7 background comment imports are implemented.** The app has an Express/Mongoose TypeScript ESM API and a React/Vite TypeScript client. The editorial homepage describes CreatorPilot's planned YouTube creator features; the API health endpoint remains available. Email/password auth uses refresh-cookie sessions and RTK Query. The protected dashboard reads public channel, video, and on-demand comment data through a server-only YouTube API key; the development-only sample preview is separate from real data and excluded from production.
+The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
-**Day 8 audience insights is implemented.** The protected Topics tab can analyze imported comments with Gemini, and the protected sidebar Insights page lists analyzed videos. Results are BullMQ jobs, cached by comment/transcript source version, and persisted with supporting comment IDs.
+### Automatic loading on scroll
 
-YouTube OAuth is used only for the Day 6B own-channel caption import; it is not Google sign-in. Google sign-in is postponed until after Day 15.
+- Discover and search, latest and top uploads, Saved, comments, subscriptions and public subscribers append records near the end of the list. LoadMore uses IntersectionObserver and keeps a keyboard fallback. Errors preserve existing items, duplicate IDs are removed, and repeated page tokens stop loading.
+- Discovery and keyword searches still return arrays in data with a top-level next token. GET /api/v1/explore/videos and /channels accept page. Sorting is per incoming batch to keep prior cards in place. The upload chart covers loaded videos.
+- Script requests may supply pages aligned with ids. The server rechecks each selected comment on its original page and supports the older single page parameter. AI reviews remain scoped to one chosen batch.
+- Verified 77 tests and both builds. Live Chrome checks passed for discovery beyond 50 videos, channels, 100 uploads and switching to Top videos. Mobile fixtures covered recovery, duplicate IDs, repeated tokens, mixed-page comments, Saved and both private lists.
+
+### Studio comparisons, recording and Render preparation
+
+- GET /api/v1/explore/videos?q= supports rate-limited video keyword search with batched video details. The default feed remains shuffled. Added duration filtering, comment sorting, up to three videos in a session comparison, improved mobile controls and separate profile and channel avatar styling.
+- Added draft search, estimated reading time, clipboard and text export, and a teleprompter with speed, font and mirror controls. Chrome checks used live public search plus synthetic account and writing data.
+- Root Dockerfile serves the built client and API on one origin with SERVE_STUDIO. The separate Dockerfiles still support the local stack. render.yaml targets render-studio with manual deploys. Blueprint schema validated locally. No hosted deployment verified. Render account access, dedicated secrets, the hosted Google origin and real provider checks remain outstanding.
+
+### 2026-12-31 · Account storage recovery
+
+- Google account selection was followed by 30-second MongoServerSelectionError failures. Atlas reported the current IP missing. Added only the approved current /32 without expiration to the existing project. The original replica set reported a writable primary and /api/v1/ready returned 200 for both MongoDB and Redis. If the public IP changes, check Atlas network access and review stale entries.
+- GoogleLogin now shows progress and ignores duplicate submissions. Password and Google sign-in return a prompt 503 on a disconnected database. The error handler sanitizes database network failures. Verified 75 tests, both builds, and simulated callback, retry and redirect in Chrome.
+
+### 2026-12-31 · Local Google OAuth origins fixed
+
+- The active Google Cloud web client had no JavaScript origins. Added http://localhost:5174 and http://localhost, confirmed both persisted, and preserved the existing caption redirect.
+- Verified in clean Chrome that /gsi/button changed from 403 to 200 and the real popup displayed Google sign-in for CreatorPilot. No account was selected. Credential exchange and the resulting session still need a live user check. Use port 5174. Register any other origin, including the hosted HTTPS URL, separately.
+
+### 2026-12-31 · Video discovery and private accounts
+
+- Removed dashboard routes, preview fixtures, unused API bindings and legacy UI. Reused the editor and account controls in the studio. Guests see Discover and Scripts. Private routes preserve the owner report context through the route guard.
+- Discover shuffles batches of up to 50 regional popular videos and supports newest and most viewed sorting. The Channels tab shares the server cache. Signed-in users can save videos and channels from their detail pages. /saved loads six live records at a time and supports filtering and removal.
+- GET and PATCH /api/v1/account read and update private display name, niche and bio. PATCH /api/v1/account/saved accepts id and save, with atomic deduplication and a 100-item cap. Export and erasure include these fields.
+- Verified 74 tests, type checks, builds, isolated production containers with password login, profile edits, bookmark round trips, export and deletion, isolated Mongo persistence and concurrency, live public feed and mobile guest navigation. Simulated login covered profile editing, saving and removing a channel, sign-out, private routes, owner reports and draft jobs.
+
+### Channel explorer
+
+- Discover at / uses a shuffled pool from YouTube mostPopular (IN by default), search by name, handles and links. /channel/:id provides public counts, observations for the past 30 days, paginated uploads, most-viewed search and upload charts. /video/:id displays the player, metadata, public totals and comment analysis. Request detection uses wording and can miss languages or misclassify comments. Visitors can select up to eight comments across batches.
+- /mine uses a separate user-initiated Google read-only grant for owned channels, subscriptions, visible subscribers and authorized daily reports. Report access stays in React memory within the explorer. The public client ID uses GOOGLE_SIGN_IN_CLIENT_ID with GOOGLE_CLIENT_ID fallback. Configure the authorized JavaScript origin, YouTube Data API, YouTube Analytics API and test users. Never store or log report access tokens.
+- /scripts handles original topics and /scripts/:id reuses the editor. Authenticated users can run AI reviews on a page of up to 100 comments plus title and description, or draft a follow-up directly from server-validated comment IDs. No footage analysis. Editing, style, revisions and feedback remain in Scripts.
+- Public API under /api/v1/explore includes GET /videos, /channels?q=, /channels/:id, /channels/:id/videos, /videos/:id and /videos/:id/comments. List endpoints support YouTube page tokens. POST /videos/:id/review and POST /scripts require authentication and use writing jobs. Public API responses have a bounded 10-minute server cache. Private reports go directly to Google from the browser.
+- The separate creatorPilott stack on 5173 was stopped. Use the studio Compose command in README.md at http://localhost:5174 with Redis on 6380.
+- Verified live discovery, handle lookup, uploads pagination, top videos, public video details and comments, Google iframe creation, desktop and mobile layout. Mocked account, subscription and analytics responses covered the private views. Mocked writing outputs covered both script paths, citations, isolation and persistence. Real Google consent, paid Gemini calls and deployment remain unverified. See RELEASE.md for launch dependencies.
+
+## Earlier implementation history
 
 ### Completed
 
@@ -34,7 +71,7 @@ YouTube OAuth is used only for the Day 6B own-channel caption import; it is not 
 - Day 6 transcript input: one manual transcript per user/video is embedded on the user-scoped video record with a `source` field and update time. Protected read/save/delete routes validate text and format, normalize SRT cues and timestamp-only lines, and use a transcript-specific request limit and route-only larger JSON body limit. Transcript-bearing videos remain stored when they leave the latest 50 and are omitted from the latest-video listing; channel disconnect deletes them with the video records. The detail Transcript tab supports paste and UTF-8 `.txt`/`.srt` upload, replace/delete confirmations, character count, updated time, and explicit needed/loading/success/error states. The video list shows a matching “Transcript needed” badge.
 - Day 6B own-channel caption import: separate protected YouTube authorization-code flow using only the `youtube.force-ssl` scope, signed five-minute state tied to the CreatorPilot user, and server-side channel ownership verification. Refresh tokens are AES-256-GCM encrypted in a user-scoped credential collection; access tokens remain transient and are never sent to the client. Transcript-tab imports are on demand, prefer a non-ASR track, clean SRT and save with `source: 'youtube'`; manual paste/upload remains available. OAuth and channel disconnect attempt token revocation and delete local credentials. All Google OAuth settings are optional.
 - Day 7 background processing: comment imports use BullMQ and the existing Redis service, return HTTP 202 plus a user-scoped job ID, and continue in a worker. The server declares ioredis as a runtime dependency; queue and worker both use the configured Redis URL, with `maxRetriesPerRequest: null` on the worker. Job IDs avoid BullMQ's reserved colon delimiter. Enqueue errors log their underlying cause once, failed enqueues do not start a cooldown, and duplicate import errors are rendered only once. Successful worker completion persists `completed` with 100% progress. Per-user/video locks are isolated; expired or legacy active lock/job records are recovered on status reads and new import attempts. Redis-backed tests use real BullMQ queue/worker connections and isolated test queues. Job state and progress persist through Redis/Mongo state and survive page refresh. Worker retries use exponential backoff and a timeout; quota, permission, disabled-comments, unavailable-video, and disconnect failures are terminal where appropriate. Duplicate active imports are locked out, comments remain idempotent through unique upserts/replacement, disconnected channels invalidate running jobs, and finished jobs are removed automatically.
-- Day 8 audience insights: Gemini analysis uses the existing BullMQ queue and Redis worker system, with per-user/per-video request limits and progress/status persistence. The pipeline cleans and deduplicates up to 200 usable comments, removes empty/spam-like entries, treats comments and transcripts as untrusted data, omits author names, and optionally uses a capped transcript to mark answers already present in the video. Gemini returns structured JSON; the server rejects unknown supporting comment IDs and computes item counts itself. Unsupported conclusions are labeled as inference. Results are cached per a source version derived from cleaned comments and transcript content, and are invalidated when comments or transcripts change or the channel/video is removed. Missing comments, too few comments, missing Gemini configuration, quota/rate limits, invalid responses, Redis failures, and user isolation are handled safely.
+- Day 8 audience insights: Gemini analysis uses the existing BullMQ queue and Redis worker system, with per-user/per-video request limits and progress/status persistence. The pipeline cleans and deduplicates 5 to 150 usable comments, removes empty/spam-like entries, treats comments and transcripts as untrusted data, omits author names, and optionally uses a capped transcript to mark answers already present in the video. Gemini returns structured JSON; the server rejects unknown supporting comment IDs and computes item counts itself. Unsupported conclusions are labeled as inference. Results are cached per a source version derived from cleaned comments and transcript content, and are invalidated when comments or transcripts change or the channel/video is removed. Missing comments, too few comments, missing Gemini configuration, quota/rate limits, invalid responses, Redis failures, and user isolation are handled safely.
 - Database-free server tests cover token helpers, password hashing, request validation, auth rate-limit separation, YouTube channel/comments behavior, background duplicate/retry/disconnect/user-isolation behavior, transcript validation/cleanup and lifecycle, and mocked Google OAuth state, ownership, errors, disconnect, and user isolation.
 - Development Dockerfiles and Compose services for client, server, and Redis. MongoDB remains external (Atlas).
 - Root README, ignore rules, and GitHub Actions typecheck/build workflow.
@@ -129,13 +166,12 @@ Day 8 verification:
 - Client: `npm run typecheck` and `npm run build`.
 - `git diff --check` passed.
 
-### Pending
+### Remaining release gates
 
-- Real email delivery (SMTP).
-- Google sign-in (postponed until after Day 15).
-- Small UI fixes: top bar transparency, duplicate Settings message, comment loading skeleton.
-- Not yet tested: mobile layout and error cases.
-- Day 9 onwards: audience insights expansion and the remaining roadmap.
+- Verify SMTP delivery, Google sign-in, real YouTube captions, Gemini source accuracy and cache usage with approved test accounts. Verify both Razorpay test plans with signed callbacks.
+- Obtain owner decisions on limits, prices, hosting, domain, email, policy text, retention and beta participants. Configure alerts, ingress, managed backups, restoration drills and provider approvals.
+- Check browser Back navigation with unsaved edits, long-running requests, realistic volume and accessibility across more browsers. Coverage relies on transcript flags and literal matches. Chat validates source identifiers and still needs human review of answer quality.
+- Launch, live payments and real account deletion remain outside this local verification.
 
 ## Tech stack
 
@@ -145,7 +181,7 @@ Day 8 verification:
 - Local development containers: `node:22-alpine` client/server and `redis:7-alpine`.
 - MongoDB is hosted externally (Atlas); there is no MongoDB Compose service.
 
-## Folder structure
+## Original folder structure
 
 ```text
 .
@@ -216,7 +252,7 @@ Both `package-lock.json` files and the remaining project configuration files are
 - Transcripts are embedded in user-scoped video records, with one transcript per video and `source: 'manual'` for current saves (`youtube` remains available for future imports). Refresh marks the current latest 50 and removes old videos only when they have no transcript; older transcript-bearing videos remain accessible by their video URL but do not appear in the latest list. Disconnect deletes their video records and transcripts together.
 - Transcript content is accepted only as plain text with `text` or `srt` format, capped at 200,000 characters, and checked for binary control content. Only the transcript PUT route gets the larger JSON body limit; the app-wide body limit remains 16 KB. Transcript endpoints use authentication, channel/video ownership checks, and a per-user/per-video rate limit.
 - YouTube caption authorization uses a server-side OAuth authorization-code exchange and a signed, five-minute state JWT bound to the authenticated user. It requests only `youtube.force-ssl`; `channels.list(mine=true)` must include the connected channel before a refresh token is stored. Refresh tokens use AES-256-GCM with a random IV and an environment-provided 32-byte key; encrypted values are user-scoped and excluded from normal queries. Access tokens are never persisted or returned. The callback redirects only to the configured client origin; OAuth errors are represented by safe status codes in the Settings URL. Caption tracks/downloads use the authorized access token on demand, preferring non-ASR tracks, then save cleaned content with `source: 'youtube'`.
-- Day 8 insight analysis cleans and deduplicates up to 200 comments, drops empty/spam-like text, caps transcript context, and sends no author names to Gemini. Results use structured JSON but are server-validated: unsupported comment IDs are removed, counts are computed from supporting IDs, and unsupported conclusions are marked as inference. Analysis jobs share the existing BullMQ queue and persist user/video-scoped status and progress. Insight records are cached by cleaned comment/transcript source version and deleted on comment refresh/removal, transcript changes, video removal, or channel disconnect.
+- Day 8 insight analysis cleans and deduplicates 5 to 150 comments, drops empty/spam-like text, caps transcript context, and sends no author names to Gemini. Results use structured JSON but are server-validated: unsupported comment IDs are removed, counts are computed from supporting IDs, and unsupported conclusions are marked as inference. Analysis jobs share the existing BullMQ queue and persist user/video-scoped status and progress. Insight records are cached by cleaned comment/transcript source version and deleted on comment refresh/removal, transcript changes, video removal, or channel disconnect.
 - OAuth configuration is optional. Missing settings disable YouTube authorization/import only; the app and manual transcript paste/upload remain available. Docker Compose passes optional Google settings from `server/.env` via its existing `env_file`.
 - The root `.gitignore` already contained rules for `node_modules`, `dist`, and `.env` and was left unchanged.
 
@@ -225,6 +261,26 @@ Both `package-lock.json` files and the remaining project configuration files are
 The server reads `MONGODB_URI`, `PORT`, `NODE_ENV`, `REDIS_URL`, `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, `CLIENT_URL`, optional `YOUTUBE_API_KEY`, optional Gemini variables (`GEMINI_API_KEY`, `GEMINI_MODEL`), optional SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`), and optional YouTube OAuth variables (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`). Production requires distinct unique random token secrets of at least 32 characters, `CLIENT_URL`, and complete SMTP settings. `YOUTUBE_API_KEY`, Gemini variables, and all Google OAuth variables are optional; the application starts without them. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. `REDIS_URL` defaults to local Redis and Compose uses the `redis` service hostname. YouTube OAuth requires all four values; `TOKEN_ENCRYPTION_KEY` must be 32 random bytes encoded as 64 hexadecimal characters. Generate one with `openssl rand -hex 32`.
 
 For the local Google OAuth Web application, register this exact Authorized redirect URI and set the same value as `GOOGLE_REDIRECT_URI`: `http://localhost:5000/api/v1/channel/youtube/oauth/callback`. Production must register the exact HTTPS callback URL for its API host. The server Docker Compose service passes these optional values from `server/.env` through its `env_file`. Keep actual values only in the ignored local `server/.env`.
+
+## Studio routes and configuration
+
+All paths below use /api/v1. Studio, account and checkout routes require the existing access token. Job inputs stay in MongoDB with an expiry and are cleared on completion. User and task IDs go to Redis. The writing queue uses capped structured Gemini responses. Settings counts attempts using UTC windows, including retries. Only server-side billing events can select a paid allowance.
+
+| Area | Endpoints |
+| --- | --- |
+| Research | GET /ideas, POST /ideas/generate, PATCH /ideas/:id |
+| Voice | GET, PUT, DELETE /style-profile and POST /style-profile/generate |
+| Writing | GET, POST /scripts and GET, PATCH, DELETE /scripts/:id |
+| Revision and review | GET /scripts/:id/revisions, POST /scripts/:id/feedback, GET /writing-jobs/:id |
+| Chat | GET, POST /chat/threads, DELETE /chat/threads/:id and GET, POST /chat/threads/:id/messages |
+| Account | PATCH, DELETE /account, PATCH /account/password, GET /account/usage and /account/export |
+| Test billing | GET /billing, POST /billing/subscriptions, /billing/verify and raw signed /billing/webhook |
+| Identity | Public GET /auth/google for client ID and POST /auth/google with a credential |
+| Health | GET /ready checks Mongo and Redis |
+
+Use the example config for variable names. Production requires HTTPS, explicit Redis and SMTP, and DAILY_LIMIT, MONTHLY_LIMIT and DAILY_CHAT_LIMIT. Set GOOGLE_SIGN_IN_CLIENT_ID separately for identity. Set monthly and yearly test plans and associated quota variables only for test checkout. Development without SMTP does not deliver or print login links.
+
+Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` against a disposable local Mongo replica and `bash scripts/container-smoke.sh` for isolated production image checks. See README.md.
 
 ## API
 
@@ -271,7 +327,7 @@ The protected router at `/api/v1/channel` exposes:
 
 Responses use the common API envelope. Channel/video/comment responses include `fetchedAt`; stale data older than 30 days is not returned. Video list records include `hasTranscript`. YouTube supplies only public channel data, the latest 50 uploaded videos, and on-demand comment threads; hidden subscriber, like, and comment counts are represented as `null`. Comment listing and search use stored data only. Transcript responses render as plain text in the client. The YouTube OAuth grant is separate from CreatorPilot sign-in; refresh tokens are encrypted at rest and never sent to the client. No `search.list` or client-side API-key use is implemented. Channel refresh, comment import, authorization actions, and caption import are rate limited.
 
-## Useful commandsa
+## Useful commands
 
 Run each app's commands from its directory:
 
@@ -284,3 +340,49 @@ npm start # server production entry point
 ```
 
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
+
+## Studio implementation history
+
+### Fix active-job polling and dashboard feedback
+
+Studio roadmap follows CreatorPilot_Complete_Spec.md in order. Fixed opaque header, duplicate connection notices and comment loading. Run bash scripts/check.sh with Redis. SMTP delivery and visual verification pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Align audience analysis with source and freshness rules
+
+Insights now use 5–150 usable comments, model and title cache keys, structured Gemini output, alias IDs, and import freshness checks. Real Gemini acceptance pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Add ranked ideas and linked comment evidence
+
+GET and generate ideas reuse stored insights without another provider call. PATCH saves or dismisses. Coverage uses exact question matches and existing transcript flags, so paraphrases can be missed. Mongo walkthrough pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Build style profiles and background script drafting
+
+Style generation accepts up to five transcripts and pasted samples. Scripts use saved ideas, optional profiles and capped structured output. Writing tasks store input temporarily in Mongo and pass IDs through Redis. GET writing-jobs/:id tracks status. Provider and database checks pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Add script revisions, feedback and sourced research chat
+
+Scripts retain 20 revisions with explicit restore. Review uses saved text. Chat threads use user-prefixed Mongo text indexes, bounded history and validated citations. Browser back navigation warning and database checks pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Add account controls, data lifecycle and usage reservations
+
+Account routes support name, password, export, usage and confirmed deletion. Mongo transactions serialize reservations. Failed attempts count. Production requires configured quotas. Real revocation, concurrency and deletion need isolated verification. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Add test-only Razorpay subscriptions and signed webhook processing
+
+Settings checkout uses configured plan IDs and labels. Webhook state governs usage reservations. Verified signatures and test fixtures. Sandbox provider checkout pending. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Harden job recovery, logging, stale data and Mongo integration coverage
+
+68 server tests and a disposable Mongo 8 replica test passed, including concurrent limits, signed event fixture logic, duplicate events, editing, chat retrieval and account erasure. Mock API Chrome checks passed at 375 and 1280 pixels for four dashboard pages and keyboard evidence and drawer controls. Server runtime and client npm audits returned zero findings. No live services tested. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Prepare production containers and private beta release checklist
+
+Production Docker targets built locally. Readiness checks Mongo and Redis. Draft legal pages, release gates and rollback are documented in RELEASE.md. A synthetic Mongo dump restored into a separate test namespace with a verified value. No deployment or invitations. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Verify Google sign-in and exercise production containers
+
+69 tests passed, plus Mongo identity linking, password preservation, duplicate account and isolation checks. Both production images ran on an internal network. Nginx checks passed for readiness, health, Google config, protected API denials, dashboard deep link and draft legal pages. Google browser consent still needs a registered test client. Server tests with Redis, both typechecks and builds, and diff check passed.
+
+### Propagate source expiry and verify account lifecycle through Nginx
+
+70 tests passed. Mongo fixtures verified expiry propagation to ideas and scripts. Reanalyze older insights lacking expiry metadata. The isolated production smoke test now verifies password login, authenticated export, chat creation, wrong-password denial, account deletion and immediate access revocation. Chrome layout and keyboard checks repeated successfully. Set TRUSTED_PROXY_HOPS for the verified ingress topology. Server tests with Redis, both typechecks and builds, and diff check passed.

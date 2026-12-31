@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import dotenv from 'dotenv';
 
-dotenv.config();
+if (process.env.NODE_ENV !== 'test') dotenv.config();
 
 const mongodbUri = process.env.MONGODB_URI;
 
@@ -22,7 +22,7 @@ if (!['development', 'production', 'test'].includes(nodeEnv)) {
 }
 
 const isProduction = nodeEnv === 'production';
-const configuredClientUrl = process.env.CLIENT_URL ?? (isProduction ? '' : 'http://localhost:5173');
+const configuredClientUrl = process.env.CLIENT_URL ?? (isProduction ? process.env.RENDER_EXTERNAL_URL : 'http://localhost:5173');
 
 if (!configuredClientUrl) {
   throw new Error('CLIENT_URL is required in production.');
@@ -40,6 +40,8 @@ try {
   throw new Error('CLIENT_URL must be a valid HTTP or HTTPS origin.');
 }
 
+if(isProduction&&(!clientUrl.startsWith('https://')||!process.env.REDIS_URL))throw new Error('HTTPS client and Redis URL required.');
+if(isProduction&&['DAILY_LIMIT','MONTHLY_LIMIT','DAILY_CHAT_LIMIT'].some(key=>!/^\d+$/.test(process.env[key]??'')))throw new Error('Set production usage limits.');
 const accessTokenSecret = process.env.ACCESS_TOKEN_SECRET;
 const refreshTokenSecret = process.env.REFRESH_TOKEN_SECRET;
 const isProductionSecret = (secret: string | undefined): boolean =>
@@ -112,7 +114,7 @@ if (tokenEncryptionKey && !/^[a-f\d]{64}$/iu.test(tokenEncryptionKey)) {
 if (googleRedirectUri) {
   try {
     const parsedRedirectUri = new URL(googleRedirectUri);
-    if (!['http:', 'https:'].includes(parsedRedirectUri.protocol)) {
+    if (!['http:', 'https:'].includes(parsedRedirectUri.protocol)||(isProduction&&parsedRedirectUri.protocol!=='https:')) {
       throw new Error();
     }
   } catch {

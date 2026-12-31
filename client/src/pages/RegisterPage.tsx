@@ -1,3 +1,4 @@
+import GoogleLogin from '../components/auth/GoogleLogin';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthFeedback from '../components/auth/AuthFeedback';
@@ -39,8 +40,9 @@ export default function RegisterPage() {
     <AuthShell
       eyebrow="Start with an idea"
       title="Create your account"
-      description="A place for the work behind your next video."
+      description="Create scripts from real audience questions."
     >
+      <GoogleLogin/>
       <form className="space-y-5" onSubmit={submit} noValidate>
         {message && <AuthFeedback kind="error" message={message} />}
         <FormField

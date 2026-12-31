@@ -1,0 +1,15 @@
+**
+!client/
+!client/package*.json
+!client/tsconfig*.json
+!client/*.config.*
+!client/index.html
+!client/src/
+!client/src/**
+!server/
+!server/package*.json
+!server/tsconfig.json
+!server/src/
+!server/src/**
+**/.env*
+**/node_modules

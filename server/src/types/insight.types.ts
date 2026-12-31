@@ -35,6 +35,7 @@ export interface InsightRecord {
   retryable: boolean;
   items: InsightItem[];
   analyzedAt?: Date;
+  expiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -1,5 +1,6 @@
+import GoogleLogin from '../components/auth/GoogleLogin';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import AuthFeedback from '../components/auth/AuthFeedback';
 import AuthShell from '../components/auth/AuthShell';
 import { FormField, PasswordField } from '../components/auth/FormField';
@@ -11,7 +12,7 @@ import { getApiErrorDetails } from '../utils/apiErrors';
 
 export default function LoginPage() {
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
+  const { from, resume } = useLocation().state ?? {};
   const [login, result] = useLoginMutation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [message, setMessage] = useState('');
@@ -31,7 +32,6 @@ export default function LoginPage() {
     try {
       const response = await login(form).unwrap();
       dispatch(setCredentials(response.data));
-      navigate('/dashboard', { replace: true });
     } catch (error: unknown) {
       const details = getApiErrorDetails(error, 'We could not log you in.');
       setMessage(details.message);
@@ -43,8 +43,9 @@ export default function LoginPage() {
     <AuthShell
       eyebrow="Welcome back"
       title="Log in"
-      description="Pick up where your next idea begins."
+      description="Sign in to analyze your YouTube channel and save scripts."
     >
+      <GoogleLogin />
       <form className="space-y-5" onSubmit={submit} noValidate>
         {message && <AuthFeedback kind="error" message={message} />}
         <FormField
@@ -83,7 +84,7 @@ export default function LoginPage() {
 
       <p className="mt-6 text-center text-sm text-muted">
         New to CreatorPilot?{' '}
-        <Link className={textLinkClasses} to="/register">
+        <Link className={textLinkClasses} to="/register" state={{ from, resume }}>
           Get started
         </Link>
       </p>

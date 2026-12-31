@@ -1,0 +1,12 @@
+services:
+  server:
+    environment:
+      CLIENT_URL: http://localhost:5174
+    ports: !override
+      - "127.0.0.1:5001:5000"
+  client:
+    ports: !override
+      - "127.0.0.1:5174:5173"
+  redis:
+    ports: !override
+      - "127.0.0.1:6380:6379"

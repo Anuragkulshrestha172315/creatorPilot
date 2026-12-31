@@ -32,13 +32,13 @@ interface YouTubeServiceOptions {
 
 type JsonRecord = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is JsonRecord =>
+export const isRecord = (value: unknown): value is JsonRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const getString = (value: unknown): string | null =>
+export const getString = (value: unknown): string | null =>
   typeof value === 'string' && value.length > 0 ? value : null;
 
-const getItems = (value: unknown): JsonRecord[] => {
+export const getItems = (value: unknown): JsonRecord[] => {
   if (!isRecord(value) || !Array.isArray(value.items)) return [];
   return value.items.filter(isRecord);
 };
@@ -197,7 +197,7 @@ const htmlToPlainText = (value: string): string =>
     })
     .trim();
 
-const mapCommentThread = (
+export const mapCommentThread = (
   item: JsonRecord,
   videoId: string,
   ownerChannelId: string,
@@ -240,7 +240,7 @@ const requireString = (value: unknown): string => {
   return stringValue;
 };
 
-const mapChannel = (item: JsonRecord): { channel: ChannelResource; uploadsPlaylistId: string } => {
+export const mapChannel = (item: JsonRecord): { channel: ChannelResource; uploadsPlaylistId: string } => {
   const snippet = isRecord(item.snippet) ? item.snippet : {};
   const contentDetails = isRecord(item.contentDetails) ? item.contentDetails : {};
   const relatedPlaylists = isRecord(contentDetails.relatedPlaylists)
@@ -274,7 +274,7 @@ const mapChannel = (item: JsonRecord): { channel: ChannelResource; uploadsPlayli
   };
 };
 
-const mapVideo = (item: JsonRecord, fallbackChannelId: string, fallbackChannelTitle: string): VideoResource | null => {
+export const mapVideo = (item: JsonRecord, fallbackChannelId: string, fallbackChannelTitle: string): VideoResource | null => {
   const id = getString(item.id);
   if (!id) return null;
 
@@ -317,12 +317,12 @@ const mapVideo = (item: JsonRecord, fallbackChannelId: string, fallbackChannelTi
   };
 };
 
-export const createYouTubeService = ({
+export const createYouTubeRequest = ({
   apiKey,
   fetchImpl = fetch,
   timeoutMs = 8_000,
   wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-}: YouTubeServiceOptions): YouTubeService => {
+}: YouTubeServiceOptions) => {
   const request = async (resource: string, params: Record<string, string>): Promise<unknown> => {
     if (!apiKey) {
       throw new AppError(503, 'YouTube data is not configured.');
@@ -373,6 +373,11 @@ export const createYouTubeService = ({
     throw new AppError(502, 'YouTube data is temporarily unavailable.');
   };
 
+  return request;
+};
+
+export const createYouTubeService = (options:YouTubeServiceOptions):YouTubeService=>{
+  const request=createYouTubeRequest(options);
   return {
     async fetchChannelData(reference) {
       const lookupParameter: Record<string, string> =
