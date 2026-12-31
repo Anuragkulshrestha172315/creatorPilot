@@ -1,17 +1,23 @@
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import './theme.css';
 
+function subscribe(refresh: () => void) {
+  window.addEventListener('creatorpilot-theme', refresh);
+  return () => window.removeEventListener('creatorpilot-theme', refresh);
+}
 export function ThemeToggle() {
   const root = document.documentElement;
-  const [dark, setDark] = useState(root.dataset.theme === 'dark');
+  const dark = useSyncExternalStore(subscribe, () => root.dataset.theme === 'dark');
   function toggle(button: HTMLButtonElement) {
     const theme = dark ? 'light' : 'dark';
     function apply() {
       root.dataset.theme = theme;
       root.style.colorScheme = theme;
       root.style.backgroundColor = theme === 'dark' ? '#10121d' : '#f7f8fc';
-      flushSync(() => setDark(theme === 'dark'));
+      flushSync(() => {
+        window.dispatchEvent(new Event('creatorpilot-theme'));
+      });
       try {
         localStorage.setItem('creatorpilot.theme', theme);
       } catch {

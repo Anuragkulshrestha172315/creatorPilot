@@ -14,6 +14,10 @@ This file is the maintained project history and current-state reference.
 
 The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
+### Account settings
+
+The signed-in `/profile` page groups profile, script defaults, personalization, recording, usage and YouTube, and security and privacy. Use `?section=writing` to open script defaults. The studio loads preferences by account before showing personalized forms. Saved writing defaults seed new scripts, workshops and follow-ups. Creators can override them per draft. Theme and interface language stay on this device.
+
 ### Discover and the script workshop
 
 - Discover rotates three of eight original script starters. New ideas excludes the current set. Opening /ideas/:slug allows public editing and copying. Signing in resumes the settings, text and message. The conversation lives on the page and each successful rewrite saves a separate private script and production kit.
@@ -21,6 +25,9 @@ The working branch is `feature/channel-explorer`. The user pivoted to a public c
 - For signed-in users, the subscription section sits after the first nine public videos and before subsequent scroll batches. It requires the existing in-memory My YouTube grant. The browser reads six subscribed channels per group and up to five uploads each. Rankings filter to public videos and available lifetime counts. Users can select a channel, change metric, compare against median views and expand their own analytics. No new Google scopes.
 
 ### Appearance and motion
+
+- ScrollMotion.tsx loads Lenis on demand for wheel input, the subscriptions jump and back to top. Touch scrolling, nested editors, dialogs and the teleprompter stay native. Navigation resets momentum. Reduced motion disables Lenis and reveals, including when the device setting changes mid-session.
+- IntersectionObserver triggers one-time section, card and chart entrances in motion.css. MutationObserver registers incoming batches and unregisters removed items. The page remains readable without observers or if the optional Lenis chunk fails.
 
 - The header switch on studio and auth screens changes the shared light and dark palette. The same-origin public/theme.js runs before paint, taking the saved creatorpilot.theme value or initial device preference. Keep it in the Docker build context.
 - Theme.tsx uses a circular View Transition mask originating at the switch. Unsupported browsers and reduced motion use an immediate theme change. Smooth navigation, back to top, skeleton shimmer, and image fades respect reduced motion. Teleprompter timing stays independent.
@@ -301,6 +308,10 @@ Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` a
 
 ## API
 
+### Account preferences
+
+Authenticated `PATCH /api/v1/account/preferences` accepts `{ group, value }` for writing, discovery or recording. The server validates and updates one group atomically on the signed-in user. Account reads and personal exports include preferences. Writing can follow the device language or pin an output language. Optional opening and writing notes go to the model during generation.
+
 ### Creator writing
 
 The script language picker uses creatorpilot.scriptLanguage in local storage. Selecting English, Hindi or Hinglish sets the brief language default. Output language can override it per draft. The script shelf and untouched starter content switch immediately. User text and saved drafts stay intact. Production and feedback prompts specify Devanagari Hindi or Roman Hinglish. No API schema changes.
@@ -367,6 +378,14 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-01 · Creator account settings
+
+Verified 82 tests, both builds, local readiness and isolated MongoDB checks for preferences, owner isolation and export. Desktop and mobile Chrome checks with a simulated account covered profile editing, preference saves, theme sync, password mismatch, export and applying defaults across the studio. No live AI generation or real account changes.
+
+### 2027-01-01 · Lenis and component entrances
+
+Verified 81 tests, both builds and local readiness. Chrome checks covered wheel easing, anchor navigation, back to top, infinite feed reveals, chart sweep, reduced-motion startup and toggling, nested comments, editor wheel isolation, teleprompter playback and theme switching. Browser checks used fixture data.
 
 ### 2027-01-01 · Script languages
 
