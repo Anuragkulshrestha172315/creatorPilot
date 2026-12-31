@@ -1,3 +1,5 @@
+import { Skeleton } from './Skeleton';
+import { recordingDefaults, usePreferences } from './Preferences';
 import { useCopy } from './ScriptLanguage';
 import { Production, MakeShort, type Kit } from './Production';
 import { durations } from './Brief';
@@ -93,6 +95,8 @@ export function Style() {
   );
 }
 export function Editor({ id }: { id: string }) {
+  const prefs = usePreferences();
+  const { wpm } = prefs.recording ?? recordingDefaults;
   const path = 'scripts/' + id;
   const { t, language } = useCopy();
   const { data, busy, act, status, output } = useStudio<Draft>(path);
@@ -123,9 +127,10 @@ export function Editor({ id }: { id: string }) {
   }, [dirty, language]);
   const [copy, setCopy] = useState('');
   if (!data) return status;
+  if (prefs.loading) return <Skeleton />;
   const content = text ?? data.content;
   const words = content.trim().split(/\s+/u).filter(Boolean).length;
-  const seconds = Math.round((words * 60) / 140);
+  const seconds = Math.round((words * 60) / wpm);
   function download() {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
@@ -171,7 +176,7 @@ export function Editor({ id }: { id: string }) {
       </label>
       <Prompter content={content} />
       <div className="xp-words">
-        {words} {t('words')} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} (140{' '}
+        {words} {t('words')} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} ({wpm}{' '}
         {t('words')}/min)
       </div>
       <button

@@ -1,3 +1,4 @@
+import { recordingDefaults, usePreferences } from './Preferences';
 import { useCopy } from './ScriptLanguage';
 import { useEffect, useRef, useState } from 'react';
 
@@ -6,9 +7,15 @@ export function Prompter({ content }: { content: string }) {
   const modal = useRef<HTMLDialogElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const [running, play] = useState(false);
-  const [speed, setSpeed] = useState(35);
-  const [size, setSize] = useState(36);
-  const [mirror, flip] = useState(false);
+  const defaults = usePreferences().recording ?? recordingDefaults;
+  const [speed, setSpeed] = useState(defaults.speed);
+  const [size, setSize] = useState(defaults.size);
+  const [mirror, flip] = useState(defaults.mirror);
+  useEffect(() => {
+    setSpeed(defaults.speed);
+    setSize(defaults.size);
+    flip(defaults.mirror);
+  }, [defaults.speed, defaults.size, defaults.mirror]);
   const [ended, end] = useState(false);
   function reset() {
     play(false);
