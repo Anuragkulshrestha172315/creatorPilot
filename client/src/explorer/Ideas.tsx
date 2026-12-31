@@ -1,10 +1,12 @@
+import { usePreferences } from './Preferences';
+import { Skeleton } from './Skeleton';
 import { useCopy, LanguagePicker } from './ScriptLanguage';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useStudio } from '../services/studioApi';
 import { useAppSelector } from '../store/hooks';
 import { localized } from './localizedIdeas';
-import { useBrief, Direction, defaultBrief } from './Brief';
+import { useBrief, useDuration, Direction, defaultBrief } from './Brief';
 import { Icon, Login } from './UI';
 import './home.css';
 
@@ -134,6 +136,7 @@ export function IdeaStudio() {
   const { slug } = useParams();
   const idea = ideas.find((i) => i.slug === slug);
   const user = useAppSelector((s) => s.auth.user);
+  if (usePreferences().loading) return <Skeleton />;
   return idea ? <Workshop key={slug + ':' + user?.id} idea={idea} /> : <Navigate to="/" replace />;
 }
 const suggestions = [
@@ -154,7 +157,7 @@ function Workshop({ idea: original }: { idea: Idea }) {
   const text = editedText ?? idea.text;
   const topic = editedTopic ?? idea.title;
   const [brief, change] = useBrief({ ...defaultBrief, format: idea.format }, resume?.brief);
-  const [length, setLength] = useState<string>(resume?.length ?? 'short');
+  const [length, setLength] = useDuration('short', resume?.length);
   const [request, setRequest] = useState<string>(resume?.request ?? '');
   const [turns, add] = useState<Turn[]>([]);
   const [copied, copy] = useState('');

@@ -1,5 +1,7 @@
+import { usePreferences } from './Preferences';
+import { Skeleton } from './Skeleton';
 import { useCopy, LanguagePicker } from './ScriptLanguage';
-import { defaultBrief, useBrief, Direction, durations } from './Brief';
+import { defaultBrief, useBrief, useDuration, Direction, durations } from './Brief';
 import { useState } from 'react';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { useStudio } from '../services/studioApi';
@@ -23,9 +25,10 @@ export function Composer({
   const resume = useLocation().state?.resume;
   const [topic, setTopic] = useState(resume?.topic ?? '');
   const [brief, setBrief] = useBrief(defaultBrief, resume?.brief);
-  const [length, setLength] = useState(resume?.length ?? 'medium');
+  const [length, setLength] = useDuration('medium', resume?.length);
   const { act, busy, status, output } = useStudio<never>('');
   const [regenerate, setRegenerate] = useState(false);
+  if (usePreferences().loading) return <Skeleton />;
   return (
     <form
       className="xp-compose"

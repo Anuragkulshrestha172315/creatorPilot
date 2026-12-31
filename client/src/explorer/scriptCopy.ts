@@ -244,5 +244,21 @@ export const phrases: Record<string, [string, string]> = {
   languageMix: ['भाषा का मिश्रण', 'Language mix'],
   pacing: ['गति', 'Pace'],
   hookStyle: ['शुरुआत की शैली', 'Hook style'],
+  'Hooks & writing notes': ['शुरुआत और लेखन के निर्देश', 'Hooks aur writing notes'],
+  'Opening style': ['शुरुआत का अंदाज़', 'Opening ka style'],
+  Automatic: ['अपने आप', 'Auto'],
+  'Show the result': ['नतीजा दिखाएँ', 'Result dikhao'],
+  'Open with a story': ['कहानी से शुरू करें', 'Kahaani se shuru karo'],
+  'Challenge a myth': ['ग़लतफ़हमी दूर करें', 'Ek myth ko challenge karo'],
+  'Start with a problem': ['समस्या से शुरू करें', 'Problem se shuru karo'],
+  'Writing notes': ['लेखन के निर्देश', 'Writing notes'],
+  'Use short sentences, skip jargon and finish with a practical tip.': [
+    'छोटे वाक्य रखें, सरल भाषा लिखें और अंत में काम की सलाह दें।',
+    'Short lines rakho, simple bolo aur end mein ek useful tip do.',
+  ],
+  'These notes are shared with the AI when you generate a script.': [
+    'स्क्रिप्ट बनाते समय ये निर्देश एआई से साझा किए जाते हैं।',
+    'Script banate waqt ye notes AI ke saath share honge.',
+  ],
   phrases: ['वाक्यांश', 'Phrases'],
 };
