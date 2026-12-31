@@ -14,8 +14,10 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
-import Profile from './explorer/Profile';
+import { lazy, Suspense } from 'react';
+import { Skeleton } from './explorer/Skeleton';
 import { Saved } from './explorer/Saved';
+const Profile = lazy(() => import('./explorer/Profile'));
 export default function App() {
   return (
     <ScriptLanguages>
@@ -29,7 +31,14 @@ export default function App() {
           <Route path="video/:id" element={<VideoPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="mine" element={<Owner />} />
-            <Route path="profile" element={<Profile />} />
+            <Route
+              path="profile"
+              element={
+                <Suspense fallback={<Skeleton />}>
+                  <Profile />
+                </Suspense>
+              }
+            />
             <Route path="saved" element={<Saved />} />
           </Route>
           <Route path="scripts/:id?" element={<Writing />} />

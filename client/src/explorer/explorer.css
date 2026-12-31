@@ -754,21 +754,6 @@
   font-size: 26px;
   flex-shrink: 0;
 }
-.xp .xp-profile {
-  display: grid;
-  gap: 22px;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: start;
-  max-width: none;
-  margin-top: 28px;
-}
-.xp-profile details {
-  border-top: 1px solid var(--edge);
-  padding: 16px 0;
-}
-.xp-profile details:last-of-type summary {
-  color: var(--danger);
-}
 .xp-actions button[aria-pressed='true'] {
   color: var(--purple);
   background: var(--tint);
@@ -779,9 +764,6 @@
   }
   .xp nav svg {
     display: none;
-  }
-  .xp .xp-profile {
-    display: block;
   }
 }
 @media (max-width: 540px) {

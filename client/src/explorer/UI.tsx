@@ -20,6 +20,11 @@ export function duration(s: number | null) {
     .join(':');
 }
 const paths = {
+  person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0',
+  sliders: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  graph: 'M3 3v18h18M8 16v-5m5 5V5m5 11V9',
+  shield: 'M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zM8 12l3 3 5-6',
+  exit: 'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
   compare: 'M3 5h7v14H3z M14 5h7v14h-7z',
   bookmark: 'M5 3h14v18l-7-5-7 5z',
   search: 'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
