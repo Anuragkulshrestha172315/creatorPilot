@@ -41,9 +41,32 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
   await assert.rejects(googleAccount({ ...identity, googleId: 'different' }));
   const other = String(new mongoose.Types.ObjectId());
   const videoId = 'abcdefghijk';
+  const recording = { wpm: 160, size: 40, speed: 60, mirror: true };
+  const writing = {
+    length: 'medium',
+    followLanguage: false,
+    brief: {
+      language: 'Hinglish',
+      format: 'Story',
+      tone: 'Playful',
+      audience: 'Creators',
+      action: 'Subscribe',
+      opening: 'Show the result',
+      notes: 'Use brief examples',
+    },
+  };
+  const discovery = { ideas: false, subscriptions: true, sort: 'views', duration: 'any' };
+  await Promise.all([
+    account.updatePreferences(userId, { recording }),
+    account.updatePreferences(userId, { writing }),
+    account.updatePreferences(userId, { discovery }),
+  ]);
+  assert.equal(await account.updatePreferences(other, { recording }), null);
   await account.rename(userId, 'Pilot', 'Creator bio', 'Science');
   await account.rename(userId, 'New Pilot');
   assert.equal((await account.profile(userId)).bio, 'Creator bio');
+  assert.deepEqual((await account.profile(userId)).preferences, { writing, recording, discovery });
+  assert.deepEqual((await account.exportAccount(userId)).user.preferences, { writing, recording, discovery });
   await Promise.all([account.bookmark(userId, videoId, true), account.bookmark(userId, videoId, true)]);
   assert.deepEqual((await account.profile(userId)).saved, [videoId]);
   assert.deepEqual((await account.exportAccount(userId)).user.saved, [videoId]);
