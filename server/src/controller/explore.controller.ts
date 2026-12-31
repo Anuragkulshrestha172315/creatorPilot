@@ -61,6 +61,29 @@ export function createExploreController({
       if (typeof length !== 'string' || !Object.hasOwn(lengths, length))
         throw new AppError(400, 'Select script length.');
       const base = { length, regenerate: regenerate === true, brief: creativeBrief(req.body.brief) };
+      if (req.body.adaptation !== undefined) {
+        const a = req.body.adaptation;
+        if (
+          videoId ||
+          req.body.sourceScriptId !== undefined ||
+          !a ||
+          !Array.isArray(a.history) ||
+          a.history.length > 4
+        )
+          throw new AppError(400, 'Invalid script conversation.');
+        const adaptation = {
+          text: field(a.text, 12000),
+          request: field(a.request, 600),
+          history: a.history.map((item: unknown) => field(item, 600)),
+        };
+        return enqueue(req.authUser!.id, 'tailor', {
+          ...base,
+          title: field(topic, 350),
+          evidence: [],
+          adaptation,
+          regenerate: true,
+        });
+      }
       if (req.body.sourceScriptId !== undefined) {
         if (length !== 'short' || videoId || topic)
           throw new AppError(400, 'Choose one saved script for a Short.');

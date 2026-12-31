@@ -1,3 +1,5 @@
+import { IdeaShelf } from './Ideas';
+import { Following } from './Following';
 import { BackToTop } from './BackToTop';
 import { Skeleton } from './Skeleton';
 import { ThemeToggle } from './Theme';
@@ -131,13 +133,30 @@ export function Discover() {
             : seconds >= 1200))
     );
   });
+  const videoCards = (start: number, end: number) =>
+    videos.slice(start, end).map((v) => (
+      <article className="xp-feed" key={v.id}>
+        <VideoCard video={v} />
+        <div className="xp-meta">
+          <Link className="xp-by" to={'/channel/' + v.snippet.channelId}>
+            {v.snippet.channelTitle} <Icon name="up" />
+          </Link>
+          <CompareButton video={v} />
+        </div>
+      </article>
+    ));
+  const signedIn = useAppSelector((s) => !!s.auth.user);
+  const home = !q && !channels && signedIn;
   const total = channels ? cards.length : videos.length;
   return (
     <>
       <div className="xp-intro">
         <div>
           <h1>Discover</h1>
-          <p>Find videos, compare results and plan your next script.</p>
+          <p>
+            Find videos, compare results and plan your next script.{' '}
+            {home && <a href="#subscriptions">Your subscriptions ↓</a>}
+          </p>
         </div>
         <form
           className="xp-search"
@@ -171,6 +190,7 @@ export function Discover() {
           </button>
         </form>
       </div>
+      {!q && <IdeaShelf />}
       {q && (
         <div className="xp-row xp-results">
           <h2>Results for “{q}”</h2>
@@ -252,17 +272,7 @@ export function Discover() {
         <div className="xp-grid">
           {channels
             ? cards.slice(0, limit).map((c) => <ChannelCard key={c.id} item={c} />)
-            : videos.slice(0, limit).map((v) => (
-                <article className="xp-feed" key={v.id}>
-                  <VideoCard video={v} />
-                  <div className="xp-meta">
-                    <Link className="xp-by" to={'/channel/' + v.snippet.channelId}>
-                      {v.snippet.channelTitle} <Icon name="up" />
-                    </Link>
-                    <CompareButton video={v} />
-                  </div>
-                </article>
-              ))}
+            : videoCards(0, home ? Math.min(9, limit) : limit)}
         </div>
       ) : (
         <p className="xp-note">
@@ -274,6 +284,8 @@ export function Discover() {
           )}
         </p>
       )}
+      {home && <Following />}
+      {home && limit > 9 && <div className="xp-grid">{videoCards(9, limit)}</div>}
       {(total > limit || result.hasNextPage || result.isFetchNextPageError) && (
         <LoadMore
           key={JSON.stringify([q, channels, length, sort, order])}

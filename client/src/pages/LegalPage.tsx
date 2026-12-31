@@ -17,7 +17,9 @@ export default function LegalPage({ privacy = false }: { privacy?: boolean }) {
             own.
           </p>
           <p>
-            My YouTube reads your subscriptions, visible subscribers and analytics directly from Google.
+            When you connect YouTube, My YouTube and Discover read subscriptions, channel statistics,
+            recent uploads and analytics directly from Google. My YouTube also reads visible subscribers.
+            Discover ranks recent public uploads in your browser.
             The browser keeps the read-only access token in memory for your studio visit. Close private
             reports to clear that session. Public channel counts are recorded on days when channels are
             viewed, with a 30-day history.

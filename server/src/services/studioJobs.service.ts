@@ -16,7 +16,9 @@ export function studioJobs(redisUrl: string, apiKey: string | null, model: strin
       const { userId, id } = job.data;
       try {
         await dao.processTask(userId, id, model, (...args) =>
-          measure(userId, job.name, model, (report) => createWriter({ apiKey, model, report })(...args)),
+          measure(userId, job.name === 'tailor' ? 'chat' : job.name, model, (report) =>
+            createWriter({ apiKey, model, report })(...args),
+          ),
         );
       } catch (error) {
         const terminal = error instanceof AppError && error.statusCode < 500;

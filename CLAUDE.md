@@ -14,6 +14,11 @@ This file is the maintained project history and current-state reference.
 
 The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
+### Discover and the script workshop
+
+- Discover rotates three of eight original script starters. New ideas excludes the current set. Opening /ideas/:slug allows public editing and copying. Signing in resumes the settings, text and message. The conversation lives on the page and each successful rewrite saves a separate private script and production kit.
+- For signed-in users, the subscription section sits after the first nine public videos and before subsequent scroll batches. It requires the existing in-memory My YouTube grant. The browser reads six subscribed channels per group and up to five uploads each. Rankings filter to public videos and available lifetime counts. Users can select a channel, change metric, compare against median views and expand their own analytics. No new Google scopes.
+
 ### Appearance and motion
 
 - The header switch on studio and auth screens changes the shared light and dark palette. The same-origin public/theme.js runs before paint, taking the saved creatorpilot.theme value or initial device preference. Keep it in the Docker build context.
@@ -297,6 +302,8 @@ Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` a
 
 ### Creator writing
 
+POST /api/v1/explore/scripts accepts adaptation with text (12,000 characters), request (600), and up to four prior request strings (600 each). The tailor job uses existing chat limits. GET /api/v1/writing-jobs/:id resolves narration from the owner-scoped saved script and returns content, reply and scriptId. Deleted drafts are unavailable. The script route permits 128 KB JSON for multilingual text.
+
 Authenticated POST /api/v1/explore/scripts accepts an optional brief with format, language, tone, audience and action for a topic or selected comment IDs and page tokens. To adapt a saved draft, submit sourceScriptId with length short. The writing worker resolves the current user's unexpired source, retains evidence and caps derived expiry at the source and style deadlines. The production1 cache key includes normalized direction and source ID and content for adaptations. The same writing call produces narration and bounded kit fields. GET /api/v1/scripts/:id includes brief, duration, kit and sourceScriptId when present.
 
 ### `GET /api/v1/health`
@@ -357,6 +364,10 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-01 · Script picks and subscription insights
+
+Verified 80 tests, both builds, isolated MongoDB versioning and deletion, local readiness, and Chrome fixtures for shuffle, guest continuation, iterative chat, version restoration, subscription navigation, public ranking, paging, private analytics and infinite scroll. Live Google subscription data and paid Gemini output were not exercised.
 
 ### Appearance and loading states
 

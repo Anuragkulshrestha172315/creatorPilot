@@ -106,6 +106,28 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
   });
   assert.equal(review.ids, 'c1');
   const original = { title: 'Understanding studio light', length: 'medium', evidence: [] };
+  const workshop = {
+    ...original,
+    regenerate: true,
+    adaptation: { text: 'Edited manually', request: 'Add a twist', history: ['Make it playful'] },
+  };
+  const turn = await dao.newTask(userId, 'tailor', workshop);
+  await dao.processTask(userId, turn.id, 'mock', async (_, data, keys) => {
+    assert.equal(data.narration, workshop.adaptation.text);
+    assert.equal(data.request, workshop.adaptation.request);
+    assert.deepEqual(data.history, workshop.adaptation.history);
+    return Object.fromEntries(keys.map((k) => [k, 'Workshop ' + k]));
+  });
+  const result = (await dao.task(userId, turn.id)).result;
+  assert.equal(result.reply, 'Workshop reply');
+  assert.equal(result.content, (await dao.script(userId, result.scriptId)).content);
+  assert.equal((await dao.script(userId, result.scriptId)).kit.thumbnail, 'Workshop thumbnail');
+  assert.equal(await dao.task(other, turn.id), null);
+  assert.equal(await dao.script(other, result.scriptId), null);
+  const rewrite = await run('tailor', workshop);
+  assert.notEqual(String(rewrite.scriptId), String(result.scriptId));
+  await dao.removeScript(userId, String(result.scriptId));
+  assert.equal((await dao.task(userId, turn.id)).status, 'failed');
   const first = await run('original', original);
   const second = await run('original', original);
   assert.equal(String(first.scriptId), String(second.scriptId));

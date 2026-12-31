@@ -7,7 +7,7 @@ import { Chart, Login, Portrait, Status, thumb } from './UI';
 import type { YouTubeThumbnails } from '../types/youtube';
 
 type Session = { token: string; channelId: string };
-const useSession = () => useOutletContext<Session & { update: (session: Session) => void }>();
+export const useSession = () => useOutletContext<Session & { update: (session: Session) => void }>();
 export function OwnerAnalytics({ channelId, videoId }: { channelId: string; videoId?: string }) {
   const session = useSession();
   const user = useAppSelector((s) => s.auth.user);
@@ -32,8 +32,8 @@ type Row = {
 };
 type Page = { items: Row[]; nextPageToken?: string };
 type Report = { rows?: [string, number, number, number, number][] };
-const publicApi = 'https://www.googleapis.com/youtube/v3/';
-async function googleRead<T>(url: string, token: string, signal: AbortSignal) {
+export const publicApi = 'https://www.googleapis.com/youtube/v3/';
+export async function googleRead<T>(url: string, token: string, signal: AbortSignal) {
   const response = await fetch(url, { signal, headers: { Authorization: 'Bearer ' + token } });
   if (!response.ok)
     throw new Error(
@@ -142,7 +142,7 @@ function PeopleList({ mine, token }: { mine: boolean; token: string }) {
     </>
   );
 }
-function Analytics({ token, videoId }: { token: string; videoId?: string }) {
+export function Analytics({ token, videoId }: { token: string; videoId?: string }) {
   const [days, setDays] = useState(28);
   const [metric, setMetric] = useState(1);
   const iso = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);

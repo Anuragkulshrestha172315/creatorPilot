@@ -1,3 +1,4 @@
+import { IdeaStudio } from './explorer/Ideas';
 import LegalPage from './pages/LegalPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { GuestRoute, ProtectedRoute } from './components/auth/RouteGuards';
@@ -21,6 +22,7 @@ export default function App() {
       <Route path="/privacy" element={<LegalPage privacy />} />
       <Route element={<Explorer />}>
         <Route index element={<Discover />} />
+        <Route path="ideas/:slug" element={<IdeaStudio />} />
         <Route path="channel/:id" element={<ChannelPage />} />
         <Route path="video/:id" element={<VideoPage />} />
         <Route element={<ProtectedRoute />}>

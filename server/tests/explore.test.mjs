@@ -193,3 +193,37 @@ test('production kit excludes narration and rejects missing or oversized notes',
   assert.throws(() => productionKit({ ...notes, shots: ' ' }), { statusCode: 502 });
   assert.throws(() => productionKit({ ...notes, thumbnail: 'x'.repeat(121) }), { statusCode: 502 });
 });
+
+test('workshop bounds history and script, rejects conflicting sources and scopes jobs to the session', async () => {
+  const calls = [];
+  const c = createExploreController({ service: {}, enqueue: async (...args) => calls.push(args) });
+  const edit = { text: ' Current version ', request: ' Add a twist ', history: ['Earlier message'] };
+  const submit = (adaptation, extra = {}) =>
+    invoke(c.draft, {
+      authUser: { id: 'creator' },
+      body: { length: 'short', topic: 'Film', adaptation, userId: 'other', ...extra },
+    });
+  for (const patch of [
+    { text: '' },
+    { text: 'x'.repeat(12001) },
+    { request: 'a'.repeat(601) },
+    { history: ['x', 'x', 'x', 'x', 'x'] },
+    { history: [{}] },
+    { history: null },
+  ]) {
+    assert.equal((await submit({ ...edit, ...patch })).statusCode, 400);
+  }
+  assert.equal((await submit(edit, { videoId })).statusCode, 400);
+  assert.equal((await submit(edit, { sourceScriptId: 'd'.repeat(24) })).statusCode, 400);
+  assert.equal(calls.length, 0);
+  await submit(edit);
+  const [owner, feature, job] = calls[0];
+  assert.equal(owner, 'creator');
+  assert.equal(feature, 'tailor');
+  assert.equal(job.regenerate, true);
+  assert.deepEqual(job.adaptation, {
+    text: 'Current version',
+    request: 'Add a twist',
+    history: ['Earlier message'],
+  });
+});

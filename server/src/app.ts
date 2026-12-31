@@ -74,7 +74,7 @@ app.post(
   billing.webhook,
 );
 const transcriptPath = /^\/api\/v1\/channel\/videos\/[^/]+\/transcript\/?$/u;
-app.use(/^\/api\/v1\/(?:scripts\/[^/]+|style-profile\/generate)\/?$/u, express.json({ limit: '128kb' }));
+app.use(/^\/api\/v1\/(?:explore\/scripts|scripts\/[^/]+|style-profile\/generate)\/?$/u, express.json({ limit: '128kb' }));
 app.use(
   express.json({
     limit: '16kb',
