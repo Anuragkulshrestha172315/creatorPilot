@@ -1,6 +1,7 @@
 import type { HydratedDocument } from 'mongoose';
 
 export interface UserRecord {
+  preferences?: import('../services/preferences.service.js').Preferences;
   bio?: string;
   niche?: string;
   saved?: string[];
