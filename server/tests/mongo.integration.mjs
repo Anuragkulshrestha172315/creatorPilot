@@ -41,9 +41,32 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
   await assert.rejects(googleAccount({ ...identity, googleId: 'different' }));
   const other = String(new mongoose.Types.ObjectId());
   const videoId = 'abcdefghijk';
+  const recording = { wpm: 160, size: 40, speed: 60, mirror: true };
+  const writing = {
+    length: 'medium',
+    followLanguage: false,
+    brief: {
+      language: 'Hinglish',
+      format: 'Story',
+      tone: 'Playful',
+      audience: 'Creators',
+      action: 'Subscribe',
+      opening: 'Show the result',
+      notes: 'Use brief examples',
+    },
+  };
+  const discovery = { ideas: false, subscriptions: true, sort: 'views', duration: 'any' };
+  await Promise.all([
+    account.updatePreferences(userId, { recording }),
+    account.updatePreferences(userId, { writing }),
+    account.updatePreferences(userId, { discovery }),
+  ]);
+  assert.equal(await account.updatePreferences(other, { recording }), null);
   await account.rename(userId, 'Pilot', 'Creator bio', 'Science');
   await account.rename(userId, 'New Pilot');
   assert.equal((await account.profile(userId)).bio, 'Creator bio');
+  assert.deepEqual((await account.profile(userId)).preferences, { writing, recording, discovery });
+  assert.deepEqual((await account.exportAccount(userId)).user.preferences, { writing, recording, discovery });
   await Promise.all([account.bookmark(userId, videoId, true), account.bookmark(userId, videoId, true)]);
   assert.deepEqual((await account.profile(userId)).saved, [videoId]);
   assert.deepEqual((await account.exportAccount(userId)).user.saved, [videoId]);
@@ -106,6 +129,28 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
   });
   assert.equal(review.ids, 'c1');
   const original = { title: 'Understanding studio light', length: 'medium', evidence: [] };
+  const workshop = {
+    ...original,
+    regenerate: true,
+    adaptation: { text: 'Edited manually', request: 'Add a twist', history: ['Make it playful'] },
+  };
+  const turn = await dao.newTask(userId, 'tailor', workshop);
+  await dao.processTask(userId, turn.id, 'mock', async (_, data, keys) => {
+    assert.equal(data.narration, workshop.adaptation.text);
+    assert.equal(data.request, workshop.adaptation.request);
+    assert.deepEqual(data.history, workshop.adaptation.history);
+    return Object.fromEntries(keys.map((k) => [k, 'Workshop ' + k]));
+  });
+  const result = (await dao.task(userId, turn.id)).result;
+  assert.equal(result.reply, 'Workshop reply');
+  assert.equal(result.content, (await dao.script(userId, result.scriptId)).content);
+  assert.equal((await dao.script(userId, result.scriptId)).kit.thumbnail, 'Workshop thumbnail');
+  assert.equal(await dao.task(other, turn.id), null);
+  assert.equal(await dao.script(other, result.scriptId), null);
+  const rewrite = await run('tailor', workshop);
+  assert.notEqual(String(rewrite.scriptId), String(result.scriptId));
+  await dao.removeScript(userId, String(result.scriptId));
+  assert.equal((await dao.task(userId, turn.id)).status, 'failed');
   const first = await run('original', original);
   const second = await run('original', original);
   assert.equal(String(first.scriptId), String(second.scriptId));
@@ -116,6 +161,30 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
   assert.notEqual(String(first.scriptId), String(sequel.scriptId));
   assert.equal((await dao.script(userId, sequel.scriptId)).evidence[0].id, 'c1');
   assert.equal(await dao.script(other, sequel.scriptId), null);
+  const direction = { ...original, brief: { language: 'Hindi', tone: 'Playful' } };
+  const directed = await run('original', direction);
+  assert.notEqual(String(directed.scriptId), String(first.scriptId));
+  assert.equal(String((await run('original', direction)).scriptId), String(directed.scriptId));
+  const draft = await dao.script(userId, directed.scriptId);
+  assert.equal(draft.content, 'Test hook\n\nTest sections\n\nTest closing');
+  assert.equal(draft.kit.shots, 'Test shots');
+  assert.equal(draft.brief.language, 'Hindi');
+  const sourceScriptId = String(sequel.scriptId);
+  const shorts = { sourceScriptId, length: 'short' };
+  const unauthorized = await dao.newTask(other, 'original', shorts);
+  await assert.rejects(
+    dao.processTask(other, unauthorized.id, 'mock', async () => assert.fail()),
+    { statusCode: 404 },
+  );
+  const remixed = await run('original', shorts);
+  const short = await dao.script(userId, remixed.scriptId);
+  assert.equal(String(short.sourceScriptId), sourceScriptId);
+  assert.equal(short.evidence[0].id, 'c1');
+  assert.equal(+short.expiresAt, +(await dao.script(userId, sourceScriptId)).expiresAt);
+  assert.equal(String((await run('original', shorts)).scriptId), String(short._id));
+  await dao.saveScript(userId, sourceScriptId, 'New version');
+  assert.notEqual(String((await run('original', shorts)).scriptId), String(short._id));
+  assert.equal((await dao.script(userId, sourceScriptId)).content, 'New version');
   await run('style', { videoIds: [videoId], text: '' });
   assert.equal((await dao.profile(userId)).profile.fields.tone, 'Test tone');
   const args = { ideaId: String(idea._id), length: 'short' };

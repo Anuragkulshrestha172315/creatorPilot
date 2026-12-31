@@ -4,6 +4,23 @@ import { hashPassword } from '../utils/password.js';
 
 const userSchema = new Schema<UserRecord>(
   {
+    preferences: {
+      writing: {
+        brief: {
+          format: String,
+          language: String,
+          tone: String,
+          audience: String,
+          action: String,
+          opening: String,
+          notes: String,
+        },
+        length: String,
+        followLanguage: Boolean,
+      },
+      discovery: { sort: String, duration: String, ideas: Boolean, subscriptions: Boolean },
+      recording: { wpm: Number, speed: Number, size: Number, mirror: Boolean },
+    },
     bio: { type: String, maxlength: 400 },
     niche: { type: String, maxlength: 80 },
     saved: { type: [String], default: undefined },

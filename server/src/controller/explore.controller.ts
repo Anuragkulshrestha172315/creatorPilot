@@ -4,7 +4,8 @@ import { AppError } from '../utils/AppError.js';
 import { apiResponse } from '../utils/apiResponse.js';
 import { channelPattern, videoPattern, type Explorer } from '../services/explore.service.js';
 import type { observe } from '../dao/explore.dao.js';
-import { field } from './studio.controller.js';
+import { creativeBrief } from '../services/production.service.js';
+import { field, id } from './studio.controller.js';
 import { lengths } from '../services/writing.service.js';
 
 function valid(value: unknown, pattern: RegExp) {
@@ -59,7 +60,35 @@ export function createExploreController({
       const { topic, length, videoId, ids, regenerate } = req.body ?? {};
       if (typeof length !== 'string' || !Object.hasOwn(lengths, length))
         throw new AppError(400, 'Select script length.');
-      const base = { length, regenerate: regenerate === true };
+      const base = { length, regenerate: regenerate === true, brief: creativeBrief(req.body.brief) };
+      if (req.body.adaptation !== undefined) {
+        const a = req.body.adaptation;
+        if (
+          videoId ||
+          req.body.sourceScriptId !== undefined ||
+          !a ||
+          !Array.isArray(a.history) ||
+          a.history.length > 4
+        )
+          throw new AppError(400, 'Invalid script conversation.');
+        const adaptation = {
+          text: field(a.text, 12000),
+          request: field(a.request, 600),
+          history: a.history.map((item: unknown) => field(item, 600)),
+        };
+        return enqueue(req.authUser!.id, 'tailor', {
+          ...base,
+          title: field(topic, 350),
+          evidence: [],
+          adaptation,
+          regenerate: true,
+        });
+      }
+      if (req.body.sourceScriptId !== undefined) {
+        if (length !== 'short' || videoId || topic)
+          throw new AppError(400, 'Choose one saved script for a Short.');
+        return enqueue(req.authUser!.id, 'original', { length, sourceScriptId: id(req.body.sourceScriptId) });
+      }
       if (!videoId)
         return enqueue(req.authUser!.id, 'original', { ...base, title: field(topic, 350), evidence: [] });
       const video = await service.video(valid(videoId, videoPattern));

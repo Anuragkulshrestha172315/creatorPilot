@@ -1,3 +1,4 @@
+import type { Preferences } from '../services/preferences.service.js';
 import { Subscription } from '../models/Billing.js';
 import mongoose, { Types } from 'mongoose';
 import { UserModel } from '../models/User.js';
@@ -62,7 +63,19 @@ export const reserve = (userId: string, feature: string, model: string) =>
     return async (ok: boolean, tokensIn = 0, tokensOut = 0) =>
       Usage.updateOne({ userId, _id: event._id }, { ok, tokensIn, tokensOut });
   });
-const fields = 'name bio niche saved';
+const fields = 'name bio niche saved preferences';
+export const updatePreferences = (userId: string, updates: Preferences) => {
+  const changes = Object.fromEntries(
+    Object.entries(updates).map(([group, value]) => ['preferences.' + group, value]),
+  );
+  return UserModel.findByIdAndUpdate(
+    userId,
+    { $set: changes },
+    { returnDocument: 'after', runValidators: true },
+  )
+    .select(fields)
+    .lean();
+};
 export const profile = (userId: string) => UserModel.findById(userId, fields).lean();
 export const rename = (userId: string, name: string, bio?: string, niche?: string) =>
   UserModel.findByIdAndUpdate(userId, { name, bio, niche }, { returnDocument: 'after', runValidators: true })
@@ -115,7 +128,10 @@ export const erase = (userId: string, password: string) =>
   });
 export async function exportAccount(userId: string) {
   const result: Record<string, unknown> = {
-    user: await UserModel.findById(userId, 'name bio niche saved email emailVerified createdAt').lean(),
+    user: await UserModel.findById(
+      userId,
+      'name bio niche saved preferences email emailVerified createdAt',
+    ).lean(),
   };
   const current = await ChannelModel.exists({ userId, fetchedAt: fresh() });
   const videos = await CommentImportModel.distinct('videoId', { userId, fetchedAt: fresh() });

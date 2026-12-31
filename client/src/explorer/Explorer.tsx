@@ -1,3 +1,11 @@
+import { AccountPreferences, discoveryDefaults, usePreferences } from './Preferences';
+import { useScrollTo } from './ScrollMotion';
+import { useCopy } from './ScriptLanguage';
+import { IdeaShelf } from './Ideas';
+import { Following } from './Following';
+import { BackToTop } from './BackToTop';
+import { Skeleton } from './Skeleton';
+import { ThemeToggle } from './Theme';
 import { Comparison, CompareButton } from './Compare';
 import { LoadMore, unique } from './LoadMore';
 import { VideoCard } from './ChannelPage';
@@ -10,15 +18,13 @@ import { ChannelCard, Icon, Login, Status } from './UI';
 import './explorer.css';
 
 export function Explorer() {
+  const { t } = useCopy();
   const { pathname } = useLocation();
   const user = useAppSelector((s) => s.auth.user);
   const [session, update] = useState({ token: '', channelId: '' });
   useEffect(() => {
     update({ token: '', channelId: '' });
   }, [user?.id]);
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
   return (
     <div className="xp">
       <header>
@@ -37,7 +43,7 @@ export function Explorer() {
             )}
             <NavLink to="/scripts">
               <Icon name="script" />
-              Scripts
+              {t('Scripts')}
             </NavLink>
             {user && (
               <NavLink to="/saved">
@@ -46,23 +52,29 @@ export function Explorer() {
               </NavLink>
             )}
           </nav>
-          {user ? (
-            <Link className="xp-btn" to="/profile">
-              <span aria-hidden="true" className="xp-initial">
-                {Array.from(user.name)[0]}
-              </span>{' '}
-              Profile
-            </Link>
-          ) : (
-            <Login />
-          )}
+          <div className="xp-account">
+            <ThemeToggle />
+            {user ? (
+              <Link className="xp-btn" to="/profile">
+                <span aria-hidden="true" className="xp-initial">
+                  {Array.from(user.name)[0]}
+                </span>{' '}
+                Profile
+              </Link>
+            ) : (
+              <Login />
+            )}
+          </div>
         </div>
       </header>
-      <Comparison key={user?.id}>
-        <main className="xp-shell" key={pathname}>
-          <Outlet context={{ ...session, update }} />
-        </main>
-      </Comparison>
+      <AccountPreferences key={user?.id}>
+        <Comparison>
+          <main className="xp-shell" key={pathname}>
+            <Outlet context={{ ...session, update }} />
+          </main>
+        </Comparison>
+      </AccountPreferences>
+      <BackToTop />
       <footer className="xp-shell xp-row">
         <span>CreatorPilot · Data from YouTube</span>
         <div>
@@ -81,6 +93,7 @@ function shuffled<T>(list: T[]) {
   return copy;
 }
 export function Discover() {
+  const scrollTo = useScrollTo();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
   const [input, setInput] = useState(q);
@@ -88,11 +101,15 @@ export function Discover() {
   const navigate = useNavigate();
   const direct = /^(?:@|UC[\w-]{22}$|(?:https?:\/\/)?(?:www\.)?youtube\.com\/)/i.test(q);
   const channels = direct || params.get('tab') === 'channels';
-  const [length, setLength] = useState('any');
+  const prefs = usePreferences();
+  const defaults = prefs.discovery ?? discoveryDefaults;
+  const [lengthOverride, setLength] = useState<string>();
+  const length = lengthOverride ?? (q ? 'any' : defaults.duration);
   const channelResult = explorer.useDiscoveryInfiniteQuery(q, { skip: !channels });
   const feed = explorer.useFeedInfiniteQuery(q, { skip: channels });
   const result = channels ? channelResult : feed;
-  const [sort, setSort] = useState('random');
+  const [sortOverride, setSort] = useState<string>();
+  const sort = sortOverride ?? (q ? 'random' : defaults.sort);
   const [order, shuffle] = useState(() => shuffled(Array.from({ length: 50 }, (_, i) => i)));
   const [limit, more] = useState(9);
   useEffect(() => more(9), [q, channels, sort, length]);
@@ -124,13 +141,45 @@ export function Discover() {
             : seconds >= 1200))
     );
   });
+  const videoCards = (start: number, end: number) =>
+    videos.slice(start, end).map((v) => (
+      <article className="xp-feed" key={v.id}>
+        <VideoCard video={v} />
+        <div className="xp-meta">
+          <Link className="xp-by" to={'/channel/' + v.snippet.channelId}>
+            {v.snippet.channelTitle} <Icon name="up" />
+          </Link>
+          <CompareButton video={v} />
+        </div>
+      </article>
+    ));
+  const signedIn = useAppSelector((s) => !!s.auth.user);
+  if (!q && prefs.loading) return <Skeleton shape="videos" />;
+  const home = !q && !channels && signedIn && defaults.subscriptions;
   const total = channels ? cards.length : videos.length;
   return (
     <>
       <div className="xp-intro">
         <div>
           <h1>Discover</h1>
-          <p>Find videos, compare results and plan your next script.</p>
+          <p>
+            Find videos, compare results and plan your next script.{' '}
+            {home && (
+              <a
+                href="#subscriptions"
+                onClick={(e) => {
+                  if (e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+                  const section = document.getElementById('subscriptions');
+                  if (!section) return;
+                  e.preventDefault();
+                  section.focus({ preventScroll: true });
+                  scrollTo(section);
+                }}
+              >
+                Your subscriptions ↓
+              </a>
+            )}
+          </p>
         </div>
         <form
           className="xp-search"
@@ -145,8 +194,8 @@ export function Discover() {
               return;
             }
             more(9);
-            setSort('random');
-            setLength('any');
+            setSort(undefined);
+            setLength(undefined);
             setParams(value ? { q: value, ...(channels && !direct ? { tab: 'channels' } : {}) } : {});
           }}
         >
@@ -164,6 +213,7 @@ export function Discover() {
           </button>
         </form>
       </div>
+      {!q && defaults.ideas && <IdeaShelf />}
       {q && (
         <div className="xp-row xp-results">
           <h2>Results for “{q}”</h2>
@@ -172,8 +222,8 @@ export function Discover() {
             onClick={() => {
               setParams({});
               setInput('');
-              setLength('any');
-              setSort('random');
+              setLength(undefined);
+              setSort(undefined);
             }}
           >
             Clear search
@@ -240,26 +290,12 @@ export function Discover() {
       {result.error && !result.currentData ? (
         <Status error={result.error} retry={result.refetch} />
       ) : result.isFetching && !result.currentData ? (
-        <div aria-label="Loading results" role="status" className="xp-grid">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div className="xp-placeholder" key={i} />
-          ))}
-        </div>
+        <Skeleton shape={channels ? 'channels' : 'videos'} />
       ) : total ? (
         <div className="xp-grid">
           {channels
             ? cards.slice(0, limit).map((c) => <ChannelCard key={c.id} item={c} />)
-            : videos.slice(0, limit).map((v) => (
-                <article className="xp-feed" key={v.id}>
-                  <VideoCard video={v} />
-                  <div className="xp-meta">
-                    <Link className="xp-by" to={'/channel/' + v.snippet.channelId}>
-                      {v.snippet.channelTitle} <Icon name="up" />
-                    </Link>
-                    <CompareButton video={v} />
-                  </div>
-                </article>
-              ))}
+            : videoCards(0, home ? Math.min(9, limit) : limit)}
         </div>
       ) : (
         <p className="xp-note">
@@ -271,6 +307,8 @@ export function Discover() {
           )}
         </p>
       )}
+      {home && <Following />}
+      {home && limit > 9 && <div className="xp-grid">{videoCards(9, limit)}</div>}
       {(total > limit || result.hasNextPage || result.isFetchNextPageError) && (
         <LoadMore
           key={JSON.stringify([q, channels, length, sort, order])}

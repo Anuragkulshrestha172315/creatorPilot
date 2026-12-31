@@ -34,7 +34,7 @@ export function ProtectedRoute() {
 export function GuestRoute() {
   const { from, resume } = useLocation().state ?? {};
   const destination =
-    typeof from === 'string' && /^\/(?:mine|scripts|video|channel|profile|saved)(?:\/|$)/.test(from)
+    typeof from === 'string' && /^\/(?:mine|scripts|ideas|video|channel|profile|saved)(?:\/|$)/.test(from)
       ? from
       : '/mine';
   const { accessToken, initialized, initializationError } = useAppSelector((state) => state.auth);

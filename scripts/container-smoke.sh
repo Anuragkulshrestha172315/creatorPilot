@@ -40,6 +40,7 @@ for(const [route,status] of [['/api/v1/health',200],['/api/v1/ready',200],['/api
  const res=await fetch('http://$web:8080'+route);
  if(route==='/profile'){
    const html=await res.text();
+   if(!html.includes('/theme.js')||!(await fetch('http://$web:8080/theme.js')).headers.get('content-type')?.includes('javascript'))process.exit(1);
    const file=html.match(/src=\x22(\/assets\/[^\x22]+[.]js)\x22/);
    if(!file||!(await fetch('http://$web:8080'+file[1])).headers.get('content-type')?.includes('javascript'))process.exit(1);
  }

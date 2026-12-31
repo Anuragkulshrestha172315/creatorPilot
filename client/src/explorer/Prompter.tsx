@@ -1,12 +1,21 @@
+import { recordingDefaults, usePreferences } from './Preferences';
+import { useCopy } from './ScriptLanguage';
 import { useEffect, useRef, useState } from 'react';
 
 export function Prompter({ content }: { content: string }) {
+  const { t } = useCopy();
   const modal = useRef<HTMLDialogElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const [running, play] = useState(false);
-  const [speed, setSpeed] = useState(35);
-  const [size, setSize] = useState(36);
-  const [mirror, flip] = useState(false);
+  const defaults = usePreferences().recording ?? recordingDefaults;
+  const [speed, setSpeed] = useState(defaults.speed);
+  const [size, setSize] = useState(defaults.size);
+  const [mirror, flip] = useState(defaults.mirror);
+  useEffect(() => {
+    setSpeed(defaults.speed);
+    setSize(defaults.size);
+    flip(defaults.mirror);
+  }, [defaults.speed, defaults.size, defaults.mirror]);
   const [ended, end] = useState(false);
   function reset() {
     play(false);
@@ -43,12 +52,12 @@ export function Prompter({ content }: { content: string }) {
           reset();
         }}
       >
-        Teleprompter
+        {t('Teleprompter')}
       </button>
-      <dialog className="xp-prompter" ref={modal} onClose={reset} aria-label="Teleprompter">
+      <dialog className="xp-prompter" ref={modal} onClose={reset} aria-label={t('Teleprompter')}>
         <div className="xp-row">
-          <h2>Teleprompter</h2>
-          <button onClick={() => modal.current?.close()}>Close</button>
+          <h2>{t('Teleprompter')}</h2>
+          <button onClick={() => modal.current?.close()}>{t('Close')}</button>
         </div>
         <div
           className="xp-reader"
@@ -64,11 +73,11 @@ export function Prompter({ content }: { content: string }) {
               play(!running);
             }}
           >
-            {running ? 'Pause' : ended ? 'Replay' : 'Start'}
+            {t(running ? 'Pause' : ended ? 'Replay' : 'Start')}
           </button>
-          <button onClick={reset}>Reset</button>
+          <button onClick={reset}>{t('Reset')}</button>
           <label>
-            Speed{' '}
+            {t('Speed')}{' '}
             <input
               type="range"
               min="10"
@@ -78,11 +87,11 @@ export function Prompter({ content }: { content: string }) {
             />
           </label>
           <label>
-            Text size{' '}
+            {t('Text size')}{' '}
             <input type="range" min="22" max="70" value={size} onChange={(e) => setSize(+e.target.value)} />
           </label>
           <label>
-            <input type="checkbox" checked={mirror} onChange={(e) => flip(e.target.checked)} /> Mirror
+            <input type="checkbox" checked={mirror} onChange={(e) => flip(e.target.checked)} /> {t('Mirror')}
           </label>
         </div>
       </dialog>

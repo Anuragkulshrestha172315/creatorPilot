@@ -1,3 +1,8 @@
+import { Skeleton } from './Skeleton';
+import { recordingDefaults, usePreferences } from './Preferences';
+import { useCopy } from './ScriptLanguage';
+import { Production, MakeShort, type Kit } from './Production';
+import { durations } from './Brief';
 import { Prompter } from './Prompter';
 import { useState, useEffect } from 'react';
 import { Evidence, useStudio, type Source } from '../services/studioApi';
@@ -5,19 +10,31 @@ type Profile = {
   profile: { fields: Record<string, string> } | null;
   videos: { videoId: string; snippet: { title: string } }[];
 };
-type Draft = { _id: string; title: string; content: string; evidence: Source[]; updatedAt: string };
+type Draft = {
+  kit?: Kit;
+  duration?: keyof typeof durations;
+  brief?: Record<string, string>;
+  _id: string;
+  title: string;
+  content: string;
+  evidence: Source[];
+  updatedAt: string;
+};
 
 export function Style() {
+  const { t } = useCopy();
   const { data, busy, act, status } = useStudio<Profile>('style-profile');
   const [text, setText] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const values = data?.profile?.fields;
   return (
     <details>
-      <summary>Writing style · {values ? 'Custom' : 'Conversational default'}</summary>
+      <summary>
+        {t('Writing style')} · {t(values ? 'Custom' : 'Conversational default')}
+      </summary>
       <article>
         <label>
-          Paste a writing sample
+          {t('Paste a writing sample')}
           <textarea
             rows={4}
             maxLength={10000}
@@ -45,7 +62,7 @@ export function Style() {
           disabled={busy || (!text.trim() && !selected.length)}
           onClick={() => act('style-profile/generate', 'POST', { videoIds: selected, text })}
         >
-          Learn from samples
+          {t('Learn from samples')}
         </button>
         {status}
         {values && (
@@ -58,18 +75,18 @@ export function Style() {
           >
             {Object.entries(values).map(([name, value]) => (
               <label key={name}>
-                {name.replace(/([A-Z])/g, ' $1')}
+                {t(name) === name ? name.replace(/([A-Z])/g, ' $1') : t(name)}
                 <textarea name={name} defaultValue={value} maxLength={500} required />
               </label>
             ))}
-            <button disabled={busy}>Save style</button>
+            <button disabled={busy}>{t('Save style')}</button>
             <button
               className="quiet"
               type="button"
               disabled={busy}
-              onClick={() => confirm('Delete this profile?') && act('style-profile', 'DELETE')}
+              onClick={() => confirm(t('Delete this profile?')) && act('style-profile', 'DELETE')}
             >
-              Delete profile
+              {t('Delete profile')}
             </button>
           </form>
         )}
@@ -78,7 +95,10 @@ export function Style() {
   );
 }
 export function Editor({ id }: { id: string }) {
+  const prefs = usePreferences();
+  const { wpm } = prefs.recording ?? recordingDefaults;
   const path = 'scripts/' + id;
+  const { t, language } = useCopy();
   const { data, busy, act, status, output } = useStudio<Draft>(path);
   const [text, setText] = useState<string>();
   const revisions = useStudio<{ _id: string; createdAt: string; content: string }[]>(path + '/revisions');
@@ -92,7 +112,7 @@ export function Editor({ id }: { id: string }) {
     const guard = (e: MouseEvent) => {
       if (
         (e.target as HTMLElement).closest('a,button[data-switch]') &&
-        !confirm('Discard unsaved changes?')
+        !confirm(t('Discard unsaved changes?'))
       ) {
         e.preventDefault();
         e.stopPropagation();
@@ -104,11 +124,13 @@ export function Editor({ id }: { id: string }) {
       window.removeEventListener('beforeunload', warn);
       document.removeEventListener('click', guard, true);
     };
-  }, [dirty]);
+  }, [dirty, language]);
   const [copy, setCopy] = useState('');
   if (!data) return status;
+  if (prefs.loading) return <Skeleton />;
   const content = text ?? data.content;
   const words = content.trim().split(/\s+/u).filter(Boolean).length;
+  const seconds = Math.round((words * 60) / wpm);
   function download() {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
@@ -119,14 +141,29 @@ export function Editor({ id }: { id: string }) {
   return (
     <article>
       <h2>{data.title}</h2>
-      <p>Verify all facts, numbers and quotations before recording.</p>
+      {data.brief && (
+        <p>
+          {[
+            t(data.brief.format),
+            data.duration && t(durations[data.duration]),
+            data.brief.language !== 'Auto' && t(data.brief.language),
+            t(data.brief.tone),
+            data.brief.audience,
+            data.brief.action && 'CTA · ' + data.brief.action,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
+      {data.kit && <Production kit={data.kit} />}
+      <p>{t('Verify all facts, numbers and quotations before recording.')}</p>
       {data.evidence.length > 0 ? (
         <Evidence items={data.evidence} />
       ) : (
-        <p>Original topic · No comment sources</p>
+        <p>{t('Original topic \u00b7 No comment sources')}</p>
       )}
       <label>
-        Draft
+        {t('Draft')}
         <textarea
           rows={18}
           maxLength={20000}
@@ -139,7 +176,8 @@ export function Editor({ id }: { id: string }) {
       </label>
       <Prompter content={content} />
       <div className="xp-words">
-        {words} words · About {Math.ceil(words / 140)} min at 140 words/min
+        {words} {t('words')} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} ({wpm}{' '}
+        {t('words')}/min)
       </div>
       <button
         className="quiet"
@@ -147,16 +185,16 @@ export function Editor({ id }: { id: string }) {
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(content);
-            setCopy('Copied.');
+            setCopy(t('Copied.'));
           } catch {
-            setCopy('Select the draft to copy manually.');
+            setCopy(t('Select the draft to copy manually.'));
           }
         }}
       >
-        Copy text
+        {t('Copy text')}
       </button>
       <button className="quiet" disabled={!words} onClick={download}>
-        Download .txt
+        {t('Download .txt')}
       </button>
       <span role="status">{copy}</span>
       <div />
@@ -166,26 +204,27 @@ export function Editor({ id }: { id: string }) {
           if (await act(path, 'PATCH', { content: text })) setText(undefined);
         }}
       >
-        Save draft
+        {t('Save draft')}
       </button>
       <button disabled={busy || dirty} onClick={() => act(path + '/feedback')}>
-        Review saved draft
+        {t('Review saved draft')}
       </button>
-      {dirty && <span>Unsaved changes</span>}
+      {dirty && <span>{t('Unsaved changes')}</span>}
       {Object.entries(output).map(([key, value]) => (
         <p key={key}>
-          <strong>{key}</strong> · {value}
+          <strong>{t(key)}</strong> · {value}
         </p>
       ))}
+      {data.duration !== 'short' && <MakeShort id={id} disabled={dirty || busy} />}
       <details>
-        <summary>Revision history</summary>
+        <summary>{t('Revision history')}</summary>
         {revisions.status}
-        {!revisions.data?.length && <p>Previous versions appear after you save changes.</p>}
+        {!revisions.data?.length && <p>{t('Previous versions appear after you save changes.')}</p>}
         {revisions.data?.map((r) => (
           <p key={r._id}>
             {new Date(r.createdAt).toLocaleString()}{' '}
             <button data-switch onClick={() => setText(r.content)}>
-              Restore to editor
+              {t('Restore to editor')}
             </button>
           </p>
         ))}
@@ -194,13 +233,13 @@ export function Editor({ id }: { id: string }) {
         className="quiet"
         disabled={busy}
         onClick={() =>
-          confirm('Delete draft?') &&
+          confirm(t('Delete draft?')) &&
           act(path, 'DELETE').then((result) => {
             if (result && location.pathname.startsWith('/scripts/')) location.replace('/scripts');
           })
         }
       >
-        Delete
+        {t('Delete')}
       </button>
       {status}
     </article>

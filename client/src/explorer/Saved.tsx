@@ -18,7 +18,7 @@ function Item({ id }: { id: string }) {
       ) : v.currentData ? (
         <VideoCard video={v.currentData.data} />
       ) : (
-        <Status error={result.error} retry={result.refetch} />
+        <Status shape={channel ? 'profile' : 'thumbnail'} error={result.error} retry={result.refetch} />
       )}
       <SaveButton id={id} kind={channel ? 'channel' : 'video'} />
     </article>

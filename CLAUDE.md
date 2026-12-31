@@ -14,6 +14,30 @@ This file is the maintained project history and current-state reference.
 
 The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
+### Account settings
+
+The signed-in `/profile` page groups profile, script defaults, personalization, recording, usage and YouTube, and security and privacy. Use `?section=writing` to open script defaults. The studio loads preferences by account before showing personalized forms. Saved writing defaults seed new scripts, workshops and follow-ups. Creators can override them per draft. Theme and interface language stay on this device.
+
+### Discover and the script workshop
+
+- Discover rotates three of eight original script starters. New ideas excludes the current set. Opening /ideas/:slug allows public editing and copying. Signing in resumes the settings, text and message. The conversation lives on the page and each successful rewrite saves a separate private script and production kit.
+- The script workshop supports English, Hindi and Hinglish interface copy; the eight starter scripts have Hindi and Hinglish versions. The language preference is stored locally.
+- For signed-in users, the subscription section sits after the first nine public videos and before subsequent scroll batches. It requires the existing in-memory My YouTube grant. The browser reads six subscribed channels per group and up to five uploads each. Rankings filter to public videos and available lifetime counts. Users can select a channel, change metric, compare against median views and expand their own analytics. No new Google scopes.
+
+### Appearance and motion
+
+- ScrollMotion.tsx loads Lenis on demand for wheel input, the subscriptions jump and back to top. Touch scrolling, nested editors, dialogs and the teleprompter stay native. Navigation resets momentum. Reduced motion disables Lenis and reveals, including when the device setting changes mid-session.
+- IntersectionObserver triggers one-time section, card and chart entrances in motion.css. MutationObserver registers incoming batches and unregisters removed items. The page remains readable without observers or if the optional Lenis chunk fails.
+
+- The header switch on studio and auth screens changes the shared light and dark palette. The same-origin public/theme.js runs before paint, taking the saved creatorpilot.theme value or initial device preference. Keep it in the Docker build context.
+- Theme.tsx uses a circular View Transition mask originating at the switch. Unsupported browsers and reduced motion use an immediate theme change. Smooth navigation, back to top, skeleton shimmer, and image fades respect reduced motion. Teleprompter timing stays independent.
+- Skeleton.tsx renders placeholders for initial and incremental requests. CoverImage maintains aspect ratio and clears shimmer on image load or error. No API changes.
+
+### Creator briefs and production kits
+
+- The Scripts page and video follow-up composer share format outlines, target duration, language, tone, audience and call to action. Guest selections survive sign-in. Scripts offers editable sample topics.
+- New explorer drafts keep spoken text separate from the copyable production kit. Kit notes reflect the original generation and remain unchanged after edits. Legacy drafts still open. The editor can create a separate Short from saved text and shows estimated reading time at 140 words per minute.
+
 ### Automatic loading on scroll
 
 - Discover and search, latest and top uploads, Saved, comments, subscriptions and public subscribers append records near the end of the list. LoadMore uses IntersectionObserver and keeps a keyboard fallback. Errors preserve existing items, duplicate IDs are removed, and repeated page tokens stop loading.
@@ -284,6 +308,18 @@ Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` a
 
 ## API
 
+### Account preferences
+
+Authenticated `PATCH /api/v1/account/preferences` accepts `{ group, value }` for writing, discovery or recording. The server validates and updates one group atomically on the signed-in user. Account reads and personal exports include preferences. Writing can follow the device language or pin an output language. Optional opening and writing notes go to the model during generation.
+
+### Creator writing
+
+The script language picker uses creatorpilot.scriptLanguage in local storage. Selecting English, Hindi or Hinglish sets the brief language default. Output language can override it per draft. The script shelf and untouched starter content switch immediately. User text and saved drafts stay intact. Production and feedback prompts specify Devanagari Hindi or Roman Hinglish. No API schema changes.
+
+POST /api/v1/explore/scripts accepts adaptation with text (12,000 characters), request (600), and up to four prior request strings (600 each). The tailor job uses existing chat limits. GET /api/v1/writing-jobs/:id resolves narration from the owner-scoped saved script and returns content, reply and scriptId. Deleted drafts are unavailable. The script route permits 128 KB JSON for multilingual text.
+
+Authenticated POST /api/v1/explore/scripts accepts an optional brief with format, language, tone, audience and action for a topic or selected comment IDs and page tokens. To adapt a saved draft, submit sourceScriptId with length short. The writing worker resolves the current user's unexpired source, retains evidence and caps derived expiry at the source and style deadlines. The production1 cache key includes normalized direction and source ID and content for adaptations. The same writing call produces narration and bounded kit fields. GET /api/v1/scripts/:id includes brief, duration, kit and sourceScriptId when present.
+
 ### `GET /api/v1/health`
 
 When MongoDB is connected, responds with HTTP 200:
@@ -342,6 +378,30 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-01 · Creator account settings
+
+Verified 82 tests, both builds, local readiness and isolated MongoDB checks for preferences, owner isolation and export. Desktop and mobile Chrome checks with a simulated account covered profile editing, preference saves, theme sync, password mismatch, export and applying defaults across the studio. No live AI generation or real account changes.
+
+### 2027-01-01 · Lenis and component entrances
+
+Verified 81 tests, both builds and local readiness. Chrome checks covered wheel easing, anchor navigation, back to top, infinite feed reveals, chart sweep, reduced-motion startup and toggling, nested comments, editor wheel isolation, teleprompter playback and theme switching. Browser checks used fixture data.
+
+### 2027-01-01 · Script languages
+
+Localized the eight script picks, workshop, brief, follow-up composer, editor, production kit and teleprompter controls. Verified 81 tests, both builds, app readiness and mobile Chrome fixtures for language persistence, draft safety, all starters, rewriting, output overrides and mixed-page follow-ups. Live Gemini language quality remains unverified.
+
+### 2027-01-01 · Script picks and subscription insights
+
+Verified 80 tests, both builds, isolated MongoDB versioning and deletion, local readiness, and Chrome fixtures for shuffle, guest continuation, iterative chat, version restoration, subscription navigation, public ranking, paging, private analytics and infinite scroll. Live Google subscription data and paid Gemini output were not exercised.
+
+### Appearance and loading states
+
+Added dark mode, a ripple transition, smooth scrolling, animated skeletons and thumbnail fades. Verified 79 tests, type checks, both builds, a local production container smoke test including the theme asset, and Chrome fixtures covering widths 320–1280, device preference, persistence, keyboard switching, reduced motion, scrolling, paging and slow or failed images.
+
+### 2026-12-31 · Creator production workflow
+
+Added creative direction, separate filming and publishing notes, and saved draft adaptation to Shorts. Verified 79 tests, both type checks and builds, isolated MongoDB integration with a mock writer, and mobile Chrome with simulated authentication and writing jobs. Checked sign-in continuation, kit clipboard output, unsaved edit protection and Hindi follow-ups with comments from multiple pages. The local readiness check reported MongoDB and Redis connected. Live Gemini output quality and deployment remain unverified.
 
 ### Fix active-job polling and dashboard feedback
 

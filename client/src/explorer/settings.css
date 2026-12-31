@@ -1,0 +1,396 @@
+.cp-settings {
+  max-width: 1100px;
+  margin: auto;
+  --cp-green: #08795c;
+}
+[data-theme='dark'] .cp-settings {
+  --cp-green: #73dabc;
+}
+.cp-settings .xp-intro p {
+  margin-bottom: 0;
+}
+.cp-layout {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+.cp-menu {
+  position: sticky;
+  top: 22px;
+  display: grid;
+  gap: 5px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  padding: 10px;
+  border-radius: 18px;
+}
+.cp-menu button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 13px 14px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--dim);
+  border-radius: 10px;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.cp-menu button:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.cp-menu button[aria-current] {
+  background: var(--tint);
+  color: var(--purple);
+}
+.cp-menu svg,
+.cp-shortcuts svg {
+  flex-shrink: 0;
+}
+.cp-panel [role='status']:empty {
+  display: none;
+}
+.cp-panel .xp-box {
+  padding: clamp(20px, 3vw, 32px);
+}
+.cp-panel .xp-box.cp-identity {
+  padding: 0;
+  overflow: hidden;
+}
+.cp-cover {
+  height: 100px;
+  position: relative;
+  background:
+    radial-gradient(ellipse 46% 165% at 90% 165%, #63d6d5 10%, transparent 91%),
+    repeating-radial-gradient(
+      ellipse 37% 210% at 85% 230%,
+      transparent 0 16px,
+      #ffffff30 17px,
+      transparent 18px 26px
+    ),
+    linear-gradient(115deg, #4532a6, #8363f0 55%, #858de5);
+}
+.cp-cover span {
+  position: absolute;
+  left: 30px;
+  bottom: -32px;
+  width: 82px;
+  height: 82px;
+  border: 5px solid var(--surface);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 650;
+  text-transform: uppercase;
+  color: white;
+  background: #302762;
+}
+.cp-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 44px 30px 20px;
+  border-bottom: 1px solid var(--edge);
+}
+.cp-intro > div {
+  min-width: 0;
+}
+.cp-intro p,
+.cp-shortcuts p,
+.cp-row p {
+  margin: 3px 0 0;
+  font-size: 14px;
+}
+.cp-badge {
+  font-size: 13px;
+  border-radius: 20px;
+  padding: 6px 12px;
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--cp-green);
+  background: color-mix(in srgb, var(--cp-green) 10%, var(--surface));
+}
+.cp-bio {
+  padding: 0 30px 24px;
+}
+.cp-panel label:not(.xp-language) {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 18px 0 12px;
+}
+.cp-panel label small {
+  float: right;
+  font-weight: 400;
+}
+.cp-panel :is(input:not([type='checkbox'], [type='range']), select, textarea) {
+  display: block;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+  margin: 7px 0 0;
+  padding: 11px 13px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+}
+.cp-panel .xp-language select {
+  padding-left: 36px;
+  margin: 0;
+}
+.cp-panel textarea {
+  resize: vertical;
+}
+.cp-panel :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
+}
+.cp-fields,
+.cp-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.cp-fields label {
+  min-width: 0;
+}
+.cp-shortcuts a {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 18px;
+  color: var(--ink);
+}
+.cp-shortcuts a:hover {
+  border-color: var(--purple);
+}
+.cp-shortcuts svg {
+  color: var(--purple);
+}
+.cp-shortcuts svg:last-child {
+  margin-left: auto;
+}
+.cp-save {
+  justify-content: space-between;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--edge);
+  margin-top: 22px;
+  padding-top: 20px;
+}
+.cp-feedback {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--dim);
+}
+.cp-feedback [role='status'],
+.cp-feedback[role='status'] {
+  color: var(--purple);
+}
+.cp-panel .xp-box > p,
+.cp-bio p {
+  font-size: 14px;
+}
+.cp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border-top: 1px solid var(--edge);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.cp-row .cp-switch[type='checkbox'] {
+  width: 43px;
+  height: 25px;
+  margin: 0;
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: var(--dim);
+  appearance: none;
+  cursor: pointer;
+  padding: 3px;
+  transition: background 0.18s;
+}
+.cp-switch:after {
+  display: block;
+  content: '';
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.18s;
+}
+.cp-row .cp-switch[type='checkbox']:checked {
+  background: var(--action);
+}
+.cp-switch:checked:after {
+  transform: translateX(18px);
+}
+.cp-panel .xp-compose select:disabled {
+  opacity: 0.64;
+}
+.cp-panel .xp-beats {
+  margin: 8px 0;
+}
+.cp-panel details {
+  margin-top: 18px;
+}
+.cp-panel .cp-danger details {
+  margin: 0;
+}
+.cp-panel summary {
+  cursor: pointer;
+}
+.cp-panel .xp-actions {
+  margin-top: 18px;
+}
+.cp-panel a:not(.xp-btn) {
+  color: var(--purple);
+}
+.cp-panel .cp-shortcuts a {
+  color: var(--ink);
+}
+.cp-panel .cp-danger {
+  border-color: color-mix(in srgb, var(--danger) 38%, var(--edge));
+}
+.cp-danger :is(summary, .xp-btn) {
+  color: var(--danger);
+}
+.cp-slider span {
+  float: right;
+  font-weight: 600;
+  color: var(--purple);
+}
+.cp-slider input {
+  display: block;
+  width: 100%;
+  margin: 14px 0 22px;
+  accent-color: var(--action);
+  cursor: pointer;
+}
+.cp-preview {
+  border-radius: 16px;
+  padding: 22px;
+  text-align: center;
+  background: #111322;
+  color: white;
+  margin-block: 22px;
+  line-height: 1.32;
+}
+.cp-preview small {
+  display: block;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  color: #b8abff;
+  margin-bottom: 12px;
+}
+.cp-meter {
+  border-top: 1px solid var(--edge);
+  padding: 18px 0 4px;
+  margin-top: 16px;
+}
+.cp-meter progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  accent-color: var(--action);
+  margin-top: 10px;
+}
+@media (max-width: 900px) {
+  .cp-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .cp-menu {
+    position: static;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .cp-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 7px;
+  }
+  .cp-menu button {
+    padding: 10px 7px;
+    gap: 7px;
+    font-size: 13px;
+  }
+  .cp-menu svg {
+    width: 16px;
+  }
+  .cp-cover {
+    height: 78px;
+  }
+  .cp-cover span {
+    left: 16px;
+    width: 72px;
+    height: 72px;
+  }
+  .cp-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 42px 18px 18px;
+  }
+  .cp-bio {
+    padding: 0 18px 20px;
+  }
+  .cp-fields,
+  .cp-shortcuts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .cp-shortcuts {
+    gap: 12px;
+  }
+  .cp-row {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cp-row > div {
+    flex: 1;
+    min-width: min(165px, 100%);
+  }
+  .cp-row:has(.xp-btn) > div {
+    flex-basis: 100%;
+  }
+  .cp-save {
+    gap: 10px;
+  }
+  .cp-feedback {
+    order: 3;
+    width: 100%;
+  }
+  .cp-feedback:empty {
+    display: none;
+  }
+  .cp-save .xp-btn {
+    font-size: 13px;
+    padding: 9px 10px;
+  }
+  .cp-save .primary {
+    margin-left: auto;
+  }
+  .cp-bio .cp-save small {
+    flex-grow: 1;
+  }
+  .cp-panel .xp-box {
+    padding: 16px;
+  }
+}

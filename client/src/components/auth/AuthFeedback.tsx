@@ -8,8 +8,8 @@ export default function AuthFeedback({ message, kind }: AuthFeedbackProps) {
     <p
       className={`border px-3.5 py-3 text-sm leading-6 ${
         kind === 'error'
-          ? 'border-clay-line bg-[#f7ebe5] text-clay-dark'
-          : 'border-forest-line bg-[#edf1e8] text-forest'
+          ? 'border-clay-line bg-[var(--soft)] text-[var(--danger)]'
+          : 'border-forest-line bg-[var(--soft)] text-[var(--ink)]'
       }`}
       role={kind === 'error' ? 'alert' : 'status'}
     >

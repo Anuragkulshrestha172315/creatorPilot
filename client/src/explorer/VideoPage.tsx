@@ -1,3 +1,4 @@
+import { useCopy, LanguagePicker } from './ScriptLanguage';
 import { LoadMore, unique } from './LoadMore';
 import { useState, type ReactNode } from 'react';
 import { CompareButton } from './Compare';
@@ -22,6 +23,7 @@ function Audience({
   id: string;
   children: (count: number) => ReactNode;
 }) {
+  const { t, lang } = useCopy();
   const [reviewIndex, review] = useState(0);
   const page = tokens[reviewIndex] ?? '';
   const pages = new Map<string, string>();
@@ -123,7 +125,7 @@ function Audience({
                   search('');
                 }}
               >
-                Use these comments for the script
+                {t('Use these comments for the script')}
               </button>
             </>
           )}
@@ -191,21 +193,24 @@ function Audience({
             {children(comments.length)}
           </div>
         </div>
-        <aside className="xp-box">
+        <aside className="xp-box" lang={lang}>
+          <LanguagePicker />
           <div className="xp-row">
-            <h2>Next video script</h2>
+            <h2>{t('Next video script')}</h2>
             <button className="xp-back" disabled={!selected.length} onClick={() => setPicks([])}>
-              Clear ({selected.length}/8)
+              {t('Clear')} ({selected.length}/8)
             </button>
           </div>
           <p>
-            Choose up to eight comments across loaded batches. Your follow-up will address those requests.
+            {t(
+              'Choose up to eight comments across loaded batches. Your follow-up will address those requests.',
+            )}
           </p>
           {picks.map((c) => (
             <blockquote key={c.id}>
               {c.text}{' '}
               <button className="xp-back" onClick={() => setPicks(picks.filter((p) => p.id !== c.id))}>
-                Remove
+                {t('Remove')}
               </button>
             </blockquote>
           ))}
@@ -240,7 +245,7 @@ export default function VideoPage() {
   const { id = '' } = useParams();
   const q = explorer.usePublicVideoQuery(id);
   const v = q.currentData?.data;
-  if (!v) return <Status error={q.error} retry={q.refetch} />;
+  if (!v) return <Status shape="video" error={q.error} retry={q.refetch} />;
   const s = v.statistics;
   return (
     <>
