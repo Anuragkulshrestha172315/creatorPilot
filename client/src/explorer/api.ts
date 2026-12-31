@@ -25,23 +25,44 @@ export type Analysis = {
 };
 type Data<T> = { data: T };
 const enc = encodeURIComponent;
+type Listing<T> = Data<T[]> & { next: string | null };
+function pagination<T>(getToken: (page: T) => string | null) {
+  return {
+    initialPageParam: '',
+    getNextPageParam: (last: T, _pages: T[], _current: string, seen: string[]) => {
+      const token = getToken(last);
+      return token && !seen.includes(token) ? token : undefined;
+    },
+  };
+}
+
 export const explorer = channelApi.injectEndpoints({
   endpoints: (build) => ({
-    feed: build.query<Data<Video[]>, string>({ query: (q) => 'explore/videos?q=' + enc(q) }),
-    discovery: build.query<Data<Card[]>, string>({ query: (q) => 'explore/channels?q=' + enc(q) }),
+    feed: build.infiniteQuery<Listing<Video>, string, string>({
+      infiniteQueryOptions: pagination<Listing<Video>>((p) => p.next),
+      query: ({ queryArg, pageParam }) => 'explore/videos?q=' + enc(queryArg) + '&page=' + enc(pageParam),
+    }),
+    discovery: build.infiniteQuery<Listing<Card>, string, string>({
+      infiniteQueryOptions: pagination<Listing<Card>>((p) => p.next),
+      query: ({ queryArg, pageParam }) => 'explore/channels?q=' + enc(queryArg) + '&page=' + enc(pageParam),
+    }),
     publicChannel: build.query<Data<{ channel: Card; history: Snapshot[] }>, string>({
       query: (id) => 'explore/channels/' + enc(id),
     }),
-    uploads: build.query<
+    uploads: build.infiniteQuery<
       Data<{ videos: Video[]; next: string | null }>,
-      { id: string; page: string; sort: string }
+      { id: string; sort: string },
+      string
     >({
-      query: ({ id, page, sort }) =>
-        'explore/channels/' + enc(id) + '/videos?sort=' + sort + '&page=' + enc(page),
+      infiniteQueryOptions: pagination<Data<{ videos: Video[]; next: string | null }>>((p) => p.data.next),
+      query: ({ queryArg: { id, sort }, pageParam }) =>
+        'explore/channels/' + enc(id) + '/videos?sort=' + sort + '&page=' + enc(pageParam),
     }),
     publicVideo: build.query<Data<Video>, string>({ query: (id) => 'explore/videos/' + enc(id) }),
-    publicComments: build.query<Data<Analysis>, { id: string; page: string }>({
-      query: ({ id, page }) => 'explore/videos/' + enc(id) + '/comments?page=' + enc(page),
+    publicComments: build.infiniteQuery<Data<Analysis>, string, string>({
+      infiniteQueryOptions: pagination<Data<Analysis>>((p) => p.data.next),
+      query: ({ queryArg, pageParam }) =>
+        'explore/videos/' + enc(queryArg) + '/comments?page=' + enc(pageParam),
     }),
   }),
 });

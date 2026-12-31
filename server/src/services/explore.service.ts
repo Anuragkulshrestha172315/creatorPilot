@@ -88,38 +88,57 @@ export function createExplorer(apiKey: string | null, fetchImpl = fetch) {
     if (!row) throw new AppError(404, 'Channel not found.');
     return row;
   }
-  const popular = () =>
+  const cursor = (token: string): Record<string, string> => (token ? { pageToken: token } : {});
+  const popular = (token: string) =>
     read('videos', {
       part: 'snippet,statistics,contentDetails',
       chart: 'mostPopular',
       regionCode,
       maxResults: '50',
+      ...cursor(token),
     });
-  async function feed(q = '') {
+  async function feed(q = '', token = '') {
     if (q) {
-      const data = await read('search', { part: 'id', type: 'video', q, maxResults: '50', regionCode });
+      const data = await read('search', {
+        part: 'id',
+        type: 'video',
+        q,
+        maxResults: '50',
+        regionCode,
+        ...cursor(token),
+      });
       const ids = getItems(data)
         .map((row) => getString(child(row, 'id').videoId))
         .filter((id): id is string => !!id && videoPattern.test(id));
-      return (await videos([...new Set(ids)])).filter((v) => v != null);
+      return { items: (await videos([...new Set(ids)])).filter((v) => v != null), next: next(data) };
     }
-    return getItems(await popular())
-      .map((row) => mapVideo(row, '', ''))
-      .filter((v) => v != null);
+    const data = await popular(token);
+    return {
+      items: getItems(data)
+        .map((row) => mapVideo(row, '', ''))
+        .filter((v) => v != null),
+      next: next(data),
+    };
   }
-  async function find(q: string) {
+  async function find(q: string, token = '') {
     const parsed = parseYouTubeChannelLink(q);
     if (parsed || q.startsWith('@') || channelPattern.test(q)) {
       const value = parsed?.value ?? q.replace(/^@/, '');
       if (!value || /[\s/]/u.test(value)) throw new AppError(400, 'Enter a YouTube handle or channel URL.');
-      return (
-        await channels(parsed?.kind === 'id' || channelPattern.test(q) ? { id: value } : { forHandle: value })
-      ).map(channelCard);
+      return {
+        items: (
+          await channels(
+            parsed?.kind === 'id' || channelPattern.test(q) ? { id: value } : { forHandle: value },
+          )
+        ).map(channelCard),
+        next: null,
+      };
     }
     if (q.includes('://')) throw new AppError(400, 'Use a YouTube @handle or channel URL.');
-    const rows = getItems(
-      q ? await read('search', { part: 'snippet', type: 'channel', q, maxResults: '12' }) : await popular(),
-    );
+    const data = q
+      ? await read('search', { part: 'snippet', type: 'channel', q, maxResults: '12', ...cursor(token) })
+      : await popular(token);
+    const rows = getItems(data);
     const ids = [
       ...new Set(
         rows
@@ -127,9 +146,9 @@ export function createExplorer(apiKey: string | null, fetchImpl = fetch) {
           .filter((x): x is string => !!x && channelPattern.test(x)),
       ),
     ];
-    if (!ids.length) return [];
+    if (!ids.length) return { items: [], next: next(data) };
     const cards = (await channels({ id: ids.join(',') })).map(channelCard);
-    return ids.flatMap((id) => cards.find((c) => c.id === id) ?? []);
+    return { items: ids.flatMap((id) => cards.find((c) => c.id === id) ?? []), next: next(data) };
   }
   async function uploads(id: string, token: string, top: boolean) {
     const row = await channel(id);

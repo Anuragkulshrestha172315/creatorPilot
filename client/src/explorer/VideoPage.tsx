@@ -1,22 +1,55 @@
-import { useState } from 'react';
+import { LoadMore, unique } from './LoadMore';
+import { useState, type ReactNode } from 'react';
 import { CompareButton } from './Compare';
 import { SaveButton } from './SaveButton';
 import { OwnerAnalytics } from './Owner';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { explorer, type Analysis } from './api';
-import { date, duration, full, Icon, Pager, Status } from './UI';
+import { date, duration, full, Icon, Status } from './UI';
 import { useStudio } from '../services/studioApi';
 import { useAppSelector } from '../store/hooks';
 import { Composer } from './Writing';
 
-function Audience({ analysis, id, page }: { analysis: Analysis; id: string; page: string }) {
+type Picked = { id: string; page: string; text: string };
+function Audience({
+  batches,
+  tokens,
+  id,
+  children,
+}: {
+  batches: Analysis[];
+  tokens: string[];
+  id: string;
+  children: (count: number) => ReactNode;
+}) {
+  const [reviewIndex, review] = useState(0);
+  const page = tokens[reviewIndex] ?? '';
+  const pages = new Map<string, string>();
+  const terms = new Map<string, number>();
+  batches.forEach((batch, i) => {
+    batch.comments.forEach((c) => {
+      if (!pages.has(c.id)) pages.set(c.id, tokens[i]);
+    });
+    batch.topics.forEach(([topic, n]) => terms.set(topic, (terms.get(topic) ?? 0) + n));
+  });
+  const analysis = {
+    comments: unique(batches.flatMap((b) => b.comments)),
+    requests: unique(batches.flatMap((b) => b.requests)),
+    topics: [...terms].sort((a, b) => b[1] - a[1]).slice(0, 10),
+  };
   const [all, showAll] = useState(!analysis.requests.length);
   const resume = useLocation().state?.resume;
-  const [selected, setSelected] = useState<string[]>(() =>
-    resume?.videoId === id && resume?.page === page && Array.isArray(resume.ids)
-      ? analysis.comments.filter((c) => resume.ids.includes(c.id)).map((c) => c.id)
-      : analysis.requests.slice(0, 3).map((c) => c.id),
+  const pick = (c: { id: string; text: string }): Picked => ({
+    id: c.id,
+    page: pages.get(c.id) ?? '',
+    text: c.text.slice(0, 220),
+  });
+  const [picks, setPicks] = useState<Picked[]>(() =>
+    resume?.videoId === id && Array.isArray(resume.picks)
+      ? resume.picks.slice(0, 8)
+      : analysis.requests.slice(0, 3).map(pick),
   );
+  const selected = picks.map((c) => c.id);
   const [filter, search] = useState('');
   const user = useAppSelector((s) => s.auth.user);
   const { act, busy, output, status } = useStudio<never>('');
@@ -28,12 +61,26 @@ function Audience({ analysis, id, page }: { analysis: Analysis; id: string; page
     <>
       <div className="xp-row xp-section">
         <h2>Audience analysis</h2>
-        <span>{analysis.comments.length} comments on this page</span>
+        <span>{analysis.comments.length} comments loaded</span>
       </div>
       {user && analysis.comments.length > 0 && (
         <section className="xp-box">
           <div className="xp-row">
             <h3>Video and audience review</h3>
+            {batches.length > 1 && (
+              <select
+                aria-label="Comments to analyze"
+                disabled={busy}
+                value={reviewIndex}
+                onChange={(e) => review(Number(e.target.value))}
+              >
+                {batches.map((b, i) => (
+                  <option key={tokens[i]} value={i}>
+                    Batch {i + 1} · {b.comments.length} comments
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               className="xp-btn"
               disabled={busy}
@@ -43,7 +90,7 @@ function Audience({ analysis, id, page }: { analysis: Analysis; id: string; page
               Analyze with AI
             </button>
           </div>
-          <p>Uses the title, description and this page of comments. Video footage is excluded.</p>
+          <p>Uses the title, description and one batch of up to 100 comments. Video footage is excluded.</p>
           {status}
           {output.need && (
             <p>
@@ -71,7 +118,7 @@ function Audience({ analysis, id, page }: { analysis: Analysis; id: string; page
               <button
                 className="xp-btn"
                 onClick={() => {
-                  setSelected(sources.map((c) => c.id));
+                  setPicks(sources.slice(0, 8).map(pick));
                   showAll(true);
                   search('');
                 }}
@@ -86,7 +133,8 @@ function Audience({ analysis, id, page }: { analysis: Analysis; id: string; page
         <div className="xp-box">
           <h3>{analysis.requests.length} possible viewer requests</h3>
           <p>
-            Questions and requests detected by wording, ranked by likes. Review the selections before writing.
+            Questions and requests detected by wording, ranked by likes within each batch. Review the
+            selections before writing.
           </p>
           {analysis.topics.length > 0 && (
             <div className="xp-tags">
@@ -127,7 +175,7 @@ function Audience({ analysis, id, page }: { analysis: Analysis; id: string; page
                   checked={selected.includes(c.id)}
                   disabled={selected.length >= 8 && !selected.includes(c.id)}
                   onChange={(e) =>
-                    setSelected(e.target.checked ? [...selected, c.id] : selected.filter((x) => x !== c.id))
+                    setPicks(e.target.checked ? [...picks, pick(c)] : picks.filter((x) => x.id !== c.id))
                   }
                 />
                 <span>
@@ -140,39 +188,52 @@ function Audience({ analysis, id, page }: { analysis: Analysis; id: string; page
               </label>
             ))}
             {!comments.length && <p>No matching comments. Try browsing all comments.</p>}
+            {children(comments.length)}
           </div>
         </div>
         <aside className="xp-box">
           <div className="xp-row">
             <h2>Next video script</h2>
-            <button className="xp-back" disabled={!selected.length} onClick={() => setSelected([])}>
+            <button className="xp-back" disabled={!selected.length} onClick={() => setPicks([])}>
               Clear ({selected.length}/8)
             </button>
           </div>
-          <p>Choose up to eight comments from this page. Your follow-up will address those requests.</p>
-          {analysis.comments
-            .filter((c) => selected.includes(c.id))
-            .map((c) => (
-              <blockquote key={c.id}>{c.text.slice(0, 220)}</blockquote>
-            ))}
-          <Composer videoId={id} page={page} ids={selected} />
+          <p>
+            Choose up to eight comments across loaded batches. Your follow-up will address those requests.
+          </p>
+          {picks.map((c) => (
+            <blockquote key={c.id}>
+              {c.text}{' '}
+              <button className="xp-back" onClick={() => setPicks(picks.filter((p) => p.id !== c.id))}>
+                Remove
+              </button>
+            </blockquote>
+          ))}
+          <Composer videoId={id} picks={picks} />
         </aside>
       </div>
     </>
   );
 }
 function AnalysisPanel({ id }: { id: string }) {
-  const resume = useLocation().state?.resume;
-  const [stack, set] = useState<string[]>(resume?.videoId === id && resume.page ? ['', resume.page] : ['']);
-  const page = stack.at(-1)!;
-  const q = explorer.usePublicCommentsQuery({ id, page });
-  const analysis = q.currentData?.data;
-  if (!analysis) return <Status error={q.error} retry={q.refetch} />;
+  const query = explorer.usePublicCommentsInfiniteQuery(id);
+  const data = query.currentData;
+  if (!data) return <Status error={query.error} retry={query.refetch} />;
+  const batches = data.pages.map((p) => p.data);
   return (
-    <>
-      <Audience key={page} analysis={analysis} page={page} id={id} />
-      <Pager next={analysis.next} stack={stack} set={set} />
-    </>
+    <Audience id={id} batches={batches} tokens={data.pageParams}>
+      {(count) =>
+        (query.hasNextPage || query.isFetchNextPageError) && (
+          <LoadMore
+            label="comments"
+            count={count}
+            busy={query.isFetching}
+            failed={query.isFetchNextPageError}
+            load={() => void query.fetchNextPage()}
+          />
+        )
+      }
+    </Audience>
   );
 }
 export default function VideoPage() {

@@ -301,8 +301,7 @@
   line-height: 1.35;
   letter-spacing: -0.025em;
 }
-.xp-more,
-.xp .pager {
+.xp-more {
   width: fit-content;
   margin: 30px auto 0;
 }
@@ -1122,3 +1121,5 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.xp-saved-item { min-height: 280px; }

@@ -1,3 +1,4 @@
+import { LoadMore } from './LoadMore';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { explorer } from './api';
@@ -11,7 +12,7 @@ function Item({ id }: { id: string }) {
   const v = explorer.usePublicVideoQuery(id, { skip: channel });
   const result = channel ? c : v;
   return (
-    <article>
+    <article className="xp-saved-item">
       {c.currentData ? (
         <ChannelCard item={c.currentData.data.channel} />
       ) : v.currentData ? (
@@ -26,10 +27,8 @@ function Item({ id }: { id: string }) {
 export function Saved() {
   const { data, status } = useStudio<Account>('account');
   const [filter, set] = useState(0);
-  const [page, go] = useState(0);
+  const [limit, more] = useState(6);
   const list = [...(data?.saved ?? [])].reverse().filter((id) => !filter || id.length === filter);
-  const last = Math.max(0, Math.ceil(list.length / 6) - 1);
-  const current = Math.min(last, page);
   return (
     <>
       <h1>Saved</h1>
@@ -47,7 +46,7 @@ export function Saved() {
               aria-pressed={filter === n}
               onClick={() => {
                 set(n);
-                go(0);
+                more(6);
               }}
             >
               {label}
@@ -66,21 +65,11 @@ export function Saved() {
         </p>
       )}
       <div className="xp-grid">
-        {list.slice(current * 6, current * 6 + 6).map((id) => (
+        {list.slice(0, limit).map((id) => (
           <Item key={id} id={id} />
         ))}
       </div>
-      {last > 0 && (
-        <div className="xp-row xp-section">
-          <button className="xp-btn" disabled={!current} onClick={() => go(current - 1)}>
-            Previous
-          </button>
-          {current + 1} / {last + 1}
-          <button className="xp-btn" disabled={current === last} onClick={() => go(current + 1)}>
-            Next
-          </button>
-        </div>
-      )}
+      {list.length > limit && <LoadMore count={limit} label="saved items" load={() => more(limit + 6)} />}
     </>
   );
 }

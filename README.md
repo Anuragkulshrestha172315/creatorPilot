@@ -6,7 +6,7 @@ Sign in with Google or email, then use My YouTube to request read-only permissio
 
 ## Research and recording
 
-Use Videos to search by topic and Channels to search by creator. A handle or video link goes directly to its matching view. Filter by duration and sort the current results by views, date or comment count. Compare up to three public videos across channels during your visit. The selection clears on reload, account changes or leaving the studio. The draft editor supports text export, copy, word count, a reading time estimate and an adjustable teleprompter.
+Use Videos to search by topic and Channels to search by creator. A handle or video link goes directly to its matching view. Scroll to load more results automatically or use Load more. Filter by duration and sort each incoming batch by views, date or comment count. Select up to eight comments across batches for a follow-up script. Compare up to three public videos across channels during your visit. The selection clears on reload, account changes or leaving the studio. The draft editor supports text export, copy, word count, a reading time estimate and an adjustable teleprompter.
 
 ## Render preview
 

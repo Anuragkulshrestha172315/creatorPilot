@@ -1,10 +1,11 @@
+import { LoadMore, unique } from './LoadMore';
 import { CompareButton } from './Compare';
 import { SaveButton } from './SaveButton';
 import { OwnerAnalytics } from './Owner';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { explorer, type Snapshot } from './api';
-import { Chart, count, date, duration, full, Icon, Pager, Portrait, Status, thumb } from './UI';
+import { Chart, count, date, duration, full, Icon, Portrait, Status, thumb } from './UI';
 import type { Video } from '../types/youtube';
 
 export function VideoCard({ video: v }: { video: Video }) {
@@ -24,11 +25,11 @@ export function VideoCard({ video: v }: { video: Video }) {
 }
 function Library({ id }: { id: string }) {
   const [sort, setSort] = useState('latest');
-  const [stack, setPages] = useState(['']);
+
   const [metric, setMetric] = useState<'viewCount' | 'likeCount' | 'commentCount'>('viewCount');
-  const query = explorer.useUploadsQuery({ id, page: stack.at(-1)!, sort });
-  const data = query.currentData?.data;
-  const videos = data?.videos ?? [];
+  const query = explorer.useUploadsInfiniteQuery({ id, sort });
+  const data = query.currentData;
+  const videos = unique(data?.pages.flatMap((p) => p.data.videos) ?? []);
   return (
     <>
       <div className="xp-row xp-section" id="videos">
@@ -40,7 +41,6 @@ function Library({ id }: { id: string }) {
               aria-pressed={sort === s}
               onClick={() => {
                 setSort(s);
-                setPages(['']);
               }}
             >
               {s === 'latest' ? 'All uploads' : 'Top videos'}
@@ -71,7 +71,7 @@ function Library({ id }: { id: string }) {
                   points={[...videos]
                     .sort((a, b) => a.snippet.publishedAt.localeCompare(b.snippet.publishedAt))
                     .map((v) => ({ label: date(v.snippet.publishedAt), value: v.statistics[metric] }))}
-                  label={'Lifetime totals · ' + videos.length + ' videos on this page'}
+                  label={'Lifetime totals · ' + videos.length + ' loaded videos'}
                 />
               </div>
               <div className="xp-grid videos">
@@ -86,14 +86,15 @@ function Library({ id }: { id: string }) {
           ) : (
             <p>No public uploads on this page.</p>
           )}
-          <Pager
-            stack={stack}
-            next={data.next}
-            set={(s) => {
-              setPages(s);
-              document.getElementById('videos')?.scrollIntoView();
-            }}
-          />
+          {(query.hasNextPage || query.isFetchNextPageError) && (
+            <LoadMore
+              label="uploads"
+              count={videos.length}
+              busy={query.isFetching}
+              failed={query.isFetchNextPageError}
+              load={() => void query.fetchNextPage()}
+            />
+          )}
         </>
       )}
     </>

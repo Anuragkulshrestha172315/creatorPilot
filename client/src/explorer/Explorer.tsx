@@ -1,4 +1,5 @@
 import { Comparison, CompareButton } from './Compare';
+import { LoadMore, unique } from './LoadMore';
 import { VideoCard } from './ChannelPage';
 import Brand from '../components/Brand';
 import { useEffect, useState } from 'react';
@@ -88,16 +89,30 @@ export function Discover() {
   const direct = /^(?:@|UC[\w-]{22}$|(?:https?:\/\/)?(?:www\.)?youtube\.com\/)/i.test(q);
   const channels = direct || params.get('tab') === 'channels';
   const [length, setLength] = useState('any');
-  const channelResult = explorer.useDiscoveryQuery(q, { skip: !channels });
-  const feed = explorer.useFeedQuery(q, { skip: channels });
+  const channelResult = explorer.useDiscoveryInfiniteQuery(q, { skip: !channels });
+  const feed = explorer.useFeedInfiniteQuery(q, { skip: channels });
   const result = channels ? channelResult : feed;
   const [sort, setSort] = useState('random');
   const [order, shuffle] = useState(() => shuffled(Array.from({ length: 50 }, (_, i) => i)));
   const [limit, more] = useState(9);
-  const rows = channelResult.currentData?.data ?? [];
-  const cards = q ? rows : order.flatMap((i) => rows[i] ?? []);
-  const found = feed.currentData?.data ?? [];
-  const videos = (q && sort === 'random' ? [...found] : order.flatMap((i) => found[i] ?? [])).filter((v) => {
+  useEffect(() => more(9), [q, channels, sort, length]);
+  const cards = unique(
+    (channelResult.currentData?.pages ?? []).flatMap(({ data }) =>
+      q ? data : order.flatMap((i) => data[i] ?? []),
+    ),
+  );
+  // Sort each incoming batch independently so new pages never move cards above the viewport.
+  const videos = unique(
+    (feed.currentData?.pages ?? []).flatMap(({ data }) => {
+      const batch = q ? [...data] : order.flatMap((i) => data[i] ?? []);
+      if (sort === 'comments')
+        batch.sort((a, b) => (b.statistics.commentCount ?? -1) - (a.statistics.commentCount ?? -1));
+      if (sort === 'views')
+        batch.sort((a, b) => (b.statistics.viewCount ?? -1) - (a.statistics.viewCount ?? -1));
+      if (sort === 'latest') batch.sort((a, b) => b.snippet.publishedAt.localeCompare(a.snippet.publishedAt));
+      return batch;
+    }),
+  ).filter((v) => {
     const seconds = v.contentDetails.durationSeconds;
     return (
       length === 'any' ||
@@ -109,10 +124,6 @@ export function Discover() {
             : seconds >= 1200))
     );
   });
-  if (sort === 'comments')
-    videos.sort((a, b) => (b.statistics.commentCount ?? -1) - (a.statistics.commentCount ?? -1));
-  if (sort === 'views') videos.sort((a, b) => (b.statistics.viewCount ?? 0) - (a.statistics.viewCount ?? 0));
-  if (sort === 'latest') videos.sort((a, b) => b.snippet.publishedAt.localeCompare(a.snippet.publishedAt));
   const total = channels ? cards.length : videos.length;
   return (
     <>
@@ -226,9 +237,9 @@ export function Discover() {
           )}
         </div>
       </div>
-      {result.error ? (
+      {result.error && !result.currentData ? (
         <Status error={result.error} retry={result.refetch} />
-      ) : result.isFetching && !total ? (
+      ) : result.isFetching && !result.currentData ? (
         <div aria-label="Loading results" role="status" className="xp-grid">
           {Array.from({ length: 6 }, (_, i) => (
             <div className="xp-placeholder" key={i} />
@@ -260,10 +271,21 @@ export function Discover() {
           )}
         </p>
       )}
-      {total > limit && (
-        <button className="xp-btn xp-more" onClick={() => more(limit + 9)}>
-          Show more {channels ? 'channels' : 'videos'}
-        </button>
+      {(total > limit || result.hasNextPage || result.isFetchNextPageError) && (
+        <LoadMore
+          key={JSON.stringify([q, channels, length, sort, order])}
+          label={channels ? 'channels' : 'videos'}
+          count={Math.min(total, limit)}
+          busy={result.isFetching}
+          failed={result.isFetchNextPageError}
+          load={() => {
+            if (total > limit) more(limit + 9);
+            else {
+              more(total + 9);
+              void result.fetchNextPage();
+            }
+          }}
+        />
       )}
     </>
   );

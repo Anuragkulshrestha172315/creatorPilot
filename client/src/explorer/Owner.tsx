@@ -2,7 +2,8 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { authApi } from '../services/authApi';
 import { useAppSelector } from '../store/hooks';
-import { Chart, Login, Pager, Portrait, Status, thumb } from './UI';
+import { LoadMore } from './LoadMore';
+import { Chart, Login, Portrait, Status, thumb } from './UI';
 import type { YouTubeThumbnails } from '../types/youtube';
 
 type Session = { token: string; channelId: string };
@@ -62,32 +63,11 @@ function useReport<T>(url: string, token: string) {
 }
 function People({ token }: { token: string }) {
   const [mine, setMine] = useState(true);
-  const [stack, set] = useState(['']);
-  const params = new URLSearchParams({
-    part: mine ? 'snippet' : 'subscriberSnippet',
-    maxResults: '50',
-    [mine ? 'mine' : 'mySubscribers']: 'true',
-  });
-  if (stack.length > 1) params.set('pageToken', stack.at(-1)!);
-  const { data, error } = useReport<Page>(publicApi + 'subscriptions?' + params, token);
-  const people = data?.items?.flatMap((item) => {
-    const p = mine
-      ? { ...item.snippet, channelId: item.snippet?.resourceId?.channelId }
-      : item.subscriberSnippet;
-    return p?.channelId ? [p] : [];
-  });
   return (
     <section className="xp-box">
       <div className="xp-tabs">
         {[true, false].map((v) => (
-          <button
-            key={String(v)}
-            aria-pressed={mine === v}
-            onClick={() => {
-              setMine(v);
-              set(['']);
-            }}
-          >
+          <button key={String(v)} aria-pressed={mine === v} onClick={() => setMine(v)}>
             {v ? 'Subscriptions' : 'Public subscribers'}
           </button>
         ))}
@@ -97,24 +77,69 @@ function People({ token }: { token: string }) {
           YouTube shares up to 1,000 subscribers with public subscriptions. Private accounts are excluded.
         </p>
       )}
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : !data ? (
-        <Status />
-      ) : !people?.length ? (
-        <p>No channels to display.</p>
-      ) : (
-        <div className="xp-grid">
-          {people.map((p) => (
-            <Link key={p.channelId} className="xp-identity" to={'/channel/' + p.channelId}>
-              <Portrait title={p.title} url={thumb(p.thumbnails)} />
-              <b>{p.title}</b>
-            </Link>
-          ))}
-        </div>
-      )}
-      <Pager next={data?.nextPageToken ?? null} stack={stack} set={set} />
+      <PeopleList key={String(mine)} mine={mine} token={token} />
     </section>
+  );
+}
+function PeopleList({ mine, token }: { mine: boolean; token: string }) {
+  const [pages, save] = useState<Page[]>([]);
+  const [cursor, set] = useState({ page: '' });
+  const [error, fail] = useState('');
+  const [busy, loading] = useState(true);
+  useEffect(() => {
+    const request = new AbortController();
+    const params = new URLSearchParams({
+      part: mine ? 'snippet' : 'subscriberSnippet',
+      maxResults: '50',
+      [mine ? 'mine' : 'mySubscribers']: 'true',
+    });
+    if (cursor.page) params.set('pageToken', cursor.page);
+    loading(true);
+    fail('');
+    googleRead<Page>(publicApi + 'subscriptions?' + params, token, request.signal)
+      .then((result) => {
+        if (!request.signal.aborted) save((old) => [...old, result]);
+      })
+      .catch((e) => {
+        if (!request.signal.aborted) fail(e.message);
+      })
+      .finally(() => {
+        if (!request.signal.aborted) loading(false);
+      });
+    return () => request.abort();
+  }, [mine, token, cursor]);
+  const people = new Map<string, Person>();
+  for (const page of pages)
+    for (const row of page.items ?? []) {
+      const p = mine
+        ? { ...row.snippet, channelId: row.snippet?.resourceId?.channelId }
+        : row.subscriberSnippet;
+      if (p?.channelId) people.set(p.channelId, { ...p, channelId: p.channelId });
+    }
+  const next = pages.at(-1)?.nextPageToken;
+  const more = next && !pages.slice(0, -1).some((p) => p.nextPageToken === next);
+  return (
+    <>
+      {!people.size && !busy && !error && !more && <p>No channels to display.</p>}
+      <div className="xp-grid">
+        {Array.from(people.values(), (p) => (
+          <Link key={p.channelId} className="xp-identity" to={'/channel/' + p.channelId}>
+            <Portrait title={p.title} url={thumb(p.thumbnails)} />
+            <b>{p.title}</b>
+          </Link>
+        ))}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {(more || busy || error) && (
+        <LoadMore
+          count={people.size}
+          label={mine ? 'subscriptions' : 'subscribers'}
+          busy={busy}
+          failed={!!error}
+          load={() => set({ page: next ?? '' })}
+        />
+      )}
+    </>
   );
 }
 function Analytics({ token, videoId }: { token: string; videoId?: string }) {
@@ -202,6 +227,7 @@ export default function Owner() {
   const { token, update } = useSession();
   const [error, fail] = useState('');
   const [ready, setReady] = useState(false);
+  const [connection, reset] = useState(0);
   const client = useRef<ReturnType<OAuth['initTokenClient']> | null>(null);
   useEffect(() => {
     if (!id || !user) return;
@@ -217,8 +243,10 @@ export default function Owner() {
         scope:
           'https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly',
         callback: (r) => {
-          if (active && r.access_token) update({ token: r.access_token, channelId: '' });
-          else failed();
+          if (active && r.access_token) {
+            reset((v) => v + 1);
+            update({ token: r.access_token, channelId: '' });
+          } else failed();
         },
         error_callback: failed,
       });
@@ -265,7 +293,7 @@ export default function Owner() {
           <button className="xp-back" onClick={() => update({ token: '', channelId: '' })}>
             Close private reports
           </button>
-          <Reports token={token} />
+          <Reports key={connection} token={token} />
         </>
       ) : (
         <div className="xp-box">

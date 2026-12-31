@@ -31,14 +31,14 @@ test('guest discovery, hidden subscribers, uploads, top search and cache use off
     return Response.json({ items: [video] });
   });
   const feed = await service.feed();
-  assert.equal(feed[0].statistics.viewCount, 150);
-  assert.equal(feed[0].snippet.channelId, channelId);
+  assert.equal(feed.items[0].statistics.viewCount, 150);
+  assert.equal(feed.items[0].snippet.channelId, channelId);
   const first = await service.find('');
-  assert.equal(first[0].id, channelId);
-  assert.equal(first[0].statistics.subscriberCount, null);
+  assert.equal(first.items[0].id, channelId);
+  assert.equal(first.items[0].statistics.subscriberCount, null);
   await service.find('');
   assert.equal(calls.length, 2);
-  assert.equal((await service.feed('camera'))[0].id, videoId);
+  assert.equal((await service.feed('camera')).items[0].id, videoId);
   assert.ok(
     calls.some((c) => c.searchParams.get('q') === 'camera' && c.searchParams.get('type') === 'video'),
   );
@@ -99,4 +99,51 @@ test('script requests validate evidence from YouTube and use only the session us
   await invoke(c.draft, { ...req, body: { length: 'short', topic: 'Studio lighting' } });
   assert.equal(calls[1][1], 'original');
   assert.deepEqual(calls[1][2].evidence, []);
+});
+
+test('discovery carries YouTube cursors through the API and preserves the array shape', async () => {
+  const calls = [];
+  const service = createExplorer('test', async (url) => {
+    calls.push(url.searchParams.get('pageToken'));
+    if (url.pathname.endsWith('channels')) return Response.json({ items: [channel] });
+    return Response.json({ items: [video], nextPageToken: 'after' });
+  });
+  const c = createExploreController({ service });
+  const first = await invoke(c.feed, { query: {} });
+  assert.equal(first.next, 'after');
+  assert.equal(first.data[0].id, videoId);
+  const second = await invoke(c.find, { query: { page: first.next } });
+  assert.equal(second.data[0].id, channelId);
+  assert.deepEqual(calls, [null, 'after', null]);
+  assert.equal((await invoke(c.feed, { query: { page: 'bad token' } })).statusCode, 400);
+});
+
+test('follow-ups verify selected comments against their original pages', async () => {
+  const calls = [];
+  const c = createExploreController({
+    service: {
+      video: async () => video,
+      comments: async (_, token) => {
+        calls.push(token);
+        return {
+          comments: [
+            { id: token + '1', videoId, text: 'Original ' + token },
+            { id: token + '2', videoId, text: 'Another' },
+          ],
+        };
+      },
+    },
+    enqueue: async (_u, _feature, body) => body.evidence,
+  });
+  const req = {
+    authUser: { id: 'owner' },
+    body: { videoId, length: 'short', ids: ['1', 'b1', 'b2'], pages: ['', 'b', 'b'] },
+  };
+  const result = await invoke(c.draft, req);
+  assert.deepEqual(calls, ['', 'b']);
+  assert.equal(result.data[1].text, 'Original b');
+  req.body.pages = ['', 'b', ''];
+  assert.equal((await invoke(c.draft, req)).statusCode, 409);
+  req.body.pages = [''];
+  assert.equal((await invoke(c.draft, req)).statusCode, 400);
 });

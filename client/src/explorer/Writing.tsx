@@ -7,7 +7,15 @@ import { date, Icon, Login } from './UI';
 import './forms.css';
 
 type Draft = { _id: string; title: string; updatedAt: string };
-export function Composer({ videoId, page, ids }: { videoId?: string; page?: string; ids?: string[] }) {
+export function Composer({
+  videoId,
+  picks,
+}: {
+  videoId?: string;
+  picks?: { id: string; page: string; text: string }[];
+}) {
+  const ids = picks?.map((p) => p.id);
+  const pages = picks?.map((p) => p.page);
   const user = useAppSelector((s) => s.auth.user);
   const resume = useLocation().state?.resume;
   const [topic, setTopic] = useState(resume?.topic ?? '');
@@ -19,7 +27,7 @@ export function Composer({ videoId, page, ids }: { videoId?: string; page?: stri
       className="xp-compose"
       onSubmit={(e) => {
         e.preventDefault();
-        if (user) void act('explore/scripts', 'POST', { topic, length, videoId, page, ids, regenerate });
+        if (user) void act('explore/scripts', 'POST', { topic, length, videoId, pages, ids, regenerate });
       }}
     >
       {!videoId && (
@@ -64,7 +72,7 @@ export function Composer({ videoId, page, ids }: { videoId?: string; page?: stri
           )}
         </>
       ) : (
-        <Login label="Sign in to generate" resume={{ topic, length, videoId, page, ids }} />
+        <Login label="Sign in to generate" resume={{ topic, length, videoId, picks }} />
       )}
     </form>
   );

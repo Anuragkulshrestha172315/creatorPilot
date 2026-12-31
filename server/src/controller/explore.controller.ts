@@ -17,6 +17,12 @@ const route = (fn: (req: Request) => Promise<unknown>, status = 200) =>
   asyncHandler(async (req, res) => {
     res.status(status).json(apiResponse({ message: 'Success.', data: await fn(req) }));
   });
+// Preserve the array response for existing discovery clients.
+const listing = <T>(load: (q: string, token: string) => Promise<{ items: T[]; next: string | null }>) =>
+  asyncHandler(async (req, res) => {
+    const result = await load(valid(req.query.q ?? '', /^[^\x00-\x1F]{0,180}$/u).trim(), page(req));
+    res.json({ ...apiResponse({ message: 'Success.', data: result.items }), next: result.next });
+  });
 export function createExploreController({
   service,
   snapshot,
@@ -27,8 +33,8 @@ export function createExploreController({
   enqueue: (userId: string, feature: string, input: unknown) => Promise<unknown>;
 }) {
   return {
-    feed: route((req) => service.feed(valid(req.query.q ?? '', /^[^\x00-\x1F]{0,180}$/u).trim())),
-    find: route((req) => service.find(valid(req.query.q ?? '', /^[^\x00-\x1F]{0,180}$/u).trim())),
+    feed: listing(service.feed),
+    find: listing(service.find),
     channel: route(async (req) => {
       const channel = await service.channel(valid(req.params.id, channelPattern));
       return { channel, history: await snapshot(channel) };
@@ -65,10 +71,24 @@ export function createExploreController({
         ids.some((x) => typeof x !== 'string' || x.length > 150)
       )
         throw new AppError(400, 'Select one to eight audience comments.');
-      const { comments } = await service.comments(video.id, valid(req.body.page ?? '', /^[\w=.+/-]{0,512}$/));
-      const evidence = comments
-        .filter((c) => ids.includes(c.id))
-        .map((c) => ({ type: 'comment', id: c.id, videoId: c.videoId, text: c.text.slice(0, 700) }));
+      // Keep old single-page clients working. Fetch each selected page only once.
+      const tokens: unknown = req.body.pages ?? ids.map(() => req.body.page ?? '');
+      if (!Array.isArray(tokens) || tokens.length !== ids.length)
+        throw new AppError(400, 'Invalid comment selection.');
+      const pages = tokens.map((t) => valid(t, /^[\w=.+/-]{0,512}$/));
+      const batches = new Map(
+        await Promise.all(
+          [...new Set(pages)].map(
+            async (token) => [token, (await service.comments(video.id, token)).comments] as const,
+          ),
+        ),
+      );
+      const evidence = ids.flatMap((id: string, i: number) => {
+        const comment = batches.get(pages[i])?.find((c) => c.id === id && c.videoId === video.id);
+        return comment
+          ? [{ type: 'comment', id: comment.id, videoId: comment.videoId, text: comment.text.slice(0, 700) }]
+          : [];
+      });
       if (evidence.length !== ids.length)
         throw new AppError(409, 'Comments changed. Reload and select again.');
       return enqueue(req.authUser!.id, 'followup', { ...base, title: video.snippet.title, evidence });

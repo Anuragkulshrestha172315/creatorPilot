@@ -127,27 +127,6 @@ export function ChannelCard({ item }: { item: Card }) {
     </Link>
   );
 }
-export function Pager({
-  next,
-  stack,
-  set,
-}: {
-  next: string | null;
-  stack: string[];
-  set: (s: string[]) => void;
-}) {
-  return next || stack.length > 1 ? (
-    <div className="xp-row pager">
-      <button className="xp-btn" disabled={stack.length < 2} onClick={() => set(stack.slice(0, -1))}>
-        Previous
-      </button>
-      <span>Page {stack.length}</span>
-      <button className="xp-btn" disabled={!next} onClick={() => next && set([...stack, next])}>
-        Next
-      </button>
-    </div>
-  ) : null;
-}
 export function Chart({
   points,
   label,
