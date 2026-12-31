@@ -147,3 +147,49 @@ test('follow-ups verify selected comments against their original pages', async (
   req.body.pages = [''];
   assert.equal((await invoke(c.draft, req)).statusCode, 400);
 });
+
+test('creator brief validates options, trims text and limits Short input to the source ID', async () => {
+  const calls = [];
+  const c = createExploreController({ service: {}, enqueue: async (...args) => calls.push(args) });
+  const submit = (body) =>
+    invoke(c.draft, { authUser: { id: 'self' }, body: { topic: 'Light', length: 'medium', ...body } });
+  for (const brief of [
+    null,
+    [],
+    { tone: 3 },
+    { format: 'other' },
+    { language: 'custom' },
+    { audience: 'a'.repeat(161) },
+    { action: {} },
+  ])
+    assert.equal((await submit({ brief })).statusCode, 400);
+  const sourceScriptId = 'd'.repeat(24);
+  assert.equal((await submit({ sourceScriptId })).statusCode, 400);
+  assert.equal(calls.length, 0);
+  await submit({
+    brief: {
+      audience: ' Beginners ',
+      language: 'Hinglish',
+      format: 'Tutorial',
+      tone: 'Playful',
+      extra: 'discard',
+    },
+  });
+  assert.deepEqual(calls[0][2].brief, {
+    audience: 'Beginners',
+    language: 'Hinglish',
+    format: 'Tutorial',
+    tone: 'Playful',
+    action: '',
+  });
+  await submit({ length: 'short', topic: '', sourceScriptId, content: 'forged' });
+  assert.deepEqual(calls[1], ['self', 'original', { length: 'short', sourceScriptId }]);
+});
+
+test('production kit excludes narration and rejects missing or oversized notes', async () => {
+  const { kitKeys, productionKit } = await import('../dist/services/production.service.js');
+  const notes = Object.fromEntries(kitKeys.map((key) => [key, 'Test']));
+  assert.deepEqual(productionKit({ ...notes, hook: 'Spoken' }), notes);
+  assert.throws(() => productionKit({ ...notes, shots: ' ' }), { statusCode: 502 });
+  assert.throws(() => productionKit({ ...notes, thumbnail: 'x'.repeat(121) }), { statusCode: 502 });
+});

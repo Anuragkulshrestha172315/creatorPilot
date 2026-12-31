@@ -14,6 +14,11 @@ This file is the maintained project history and current-state reference.
 
 The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
+### Creator briefs and production kits
+
+- The Scripts page and video follow-up composer share format outlines, target duration, language, tone, audience and call to action. Guest selections survive sign-in. Scripts offers editable sample topics.
+- New explorer drafts keep spoken text separate from the copyable production kit. Kit notes reflect the original generation and remain unchanged after edits. Legacy drafts still open. The editor can create a separate Short from saved text and shows estimated reading time at 140 words per minute.
+
 ### Automatic loading on scroll
 
 - Discover and search, latest and top uploads, Saved, comments, subscriptions and public subscribers append records near the end of the list. LoadMore uses IntersectionObserver and keeps a keyboard fallback. Errors preserve existing items, duplicate IDs are removed, and repeated page tokens stop loading.
@@ -284,6 +289,10 @@ Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` a
 
 ## API
 
+### Creator writing
+
+Authenticated POST /api/v1/explore/scripts accepts an optional brief with format, language, tone, audience and action for a topic or selected comment IDs and page tokens. To adapt a saved draft, submit sourceScriptId with length short. The writing worker resolves the current user's unexpired source, retains evidence and caps derived expiry at the source and style deadlines. The production1 cache key includes normalized direction and source ID and content for adaptations. The same writing call produces narration and bounded kit fields. GET /api/v1/scripts/:id includes brief, duration, kit and sourceScriptId when present.
+
 ### `GET /api/v1/health`
 
 When MongoDB is connected, responds with HTTP 200:
@@ -342,6 +351,10 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2026-12-31 · Creator production workflow
+
+Added creative direction, separate filming and publishing notes, and saved draft adaptation to Shorts. Verified 79 tests, both type checks and builds, isolated MongoDB integration with a mock writer, and mobile Chrome with simulated authentication and writing jobs. Checked sign-in continuation, kit clipboard output, unsaved edit protection and Hindi follow-ups with comments from multiple pages. The local readiness check reported MongoDB and Redis connected. Live Gemini output quality and deployment remain unverified.
 
 ### Fix active-job polling and dashboard feedback
 

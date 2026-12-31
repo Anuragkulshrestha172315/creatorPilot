@@ -116,6 +116,30 @@ test('isolated creator workflow, concurrency, entitlement, deletion and separati
   assert.notEqual(String(first.scriptId), String(sequel.scriptId));
   assert.equal((await dao.script(userId, sequel.scriptId)).evidence[0].id, 'c1');
   assert.equal(await dao.script(other, sequel.scriptId), null);
+  const direction = { ...original, brief: { language: 'Hindi', tone: 'Playful' } };
+  const directed = await run('original', direction);
+  assert.notEqual(String(directed.scriptId), String(first.scriptId));
+  assert.equal(String((await run('original', direction)).scriptId), String(directed.scriptId));
+  const draft = await dao.script(userId, directed.scriptId);
+  assert.equal(draft.content, 'Test hook\n\nTest sections\n\nTest closing');
+  assert.equal(draft.kit.shots, 'Test shots');
+  assert.equal(draft.brief.language, 'Hindi');
+  const sourceScriptId = String(sequel.scriptId);
+  const shorts = { sourceScriptId, length: 'short' };
+  const unauthorized = await dao.newTask(other, 'original', shorts);
+  await assert.rejects(
+    dao.processTask(other, unauthorized.id, 'mock', async () => assert.fail()),
+    { statusCode: 404 },
+  );
+  const remixed = await run('original', shorts);
+  const short = await dao.script(userId, remixed.scriptId);
+  assert.equal(String(short.sourceScriptId), sourceScriptId);
+  assert.equal(short.evidence[0].id, 'c1');
+  assert.equal(+short.expiresAt, +(await dao.script(userId, sourceScriptId)).expiresAt);
+  assert.equal(String((await run('original', shorts)).scriptId), String(short._id));
+  await dao.saveScript(userId, sourceScriptId, 'New version');
+  assert.notEqual(String((await run('original', shorts)).scriptId), String(short._id));
+  assert.equal((await dao.script(userId, sourceScriptId)).content, 'New version');
   await run('style', { videoIds: [videoId], text: '' });
   assert.equal((await dao.profile(userId)).profile.fields.tone, 'Test tone');
   const args = { ideaId: String(idea._id), length: 'short' };

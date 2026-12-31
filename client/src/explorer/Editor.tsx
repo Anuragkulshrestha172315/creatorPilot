@@ -1,3 +1,5 @@
+import { Production, MakeShort, type Kit } from './Production';
+import { durations } from './Brief';
 import { Prompter } from './Prompter';
 import { useState, useEffect } from 'react';
 import { Evidence, useStudio, type Source } from '../services/studioApi';
@@ -5,7 +7,16 @@ type Profile = {
   profile: { fields: Record<string, string> } | null;
   videos: { videoId: string; snippet: { title: string } }[];
 };
-type Draft = { _id: string; title: string; content: string; evidence: Source[]; updatedAt: string };
+type Draft = {
+  kit?: Kit;
+  duration?: keyof typeof durations;
+  brief?: Record<string, string>;
+  _id: string;
+  title: string;
+  content: string;
+  evidence: Source[];
+  updatedAt: string;
+};
 
 export function Style() {
   const { data, busy, act, status } = useStudio<Profile>('style-profile');
@@ -109,6 +120,7 @@ export function Editor({ id }: { id: string }) {
   if (!data) return status;
   const content = text ?? data.content;
   const words = content.trim().split(/\s+/u).filter(Boolean).length;
+  const seconds = Math.round((words * 60) / 140);
   function download() {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
@@ -119,6 +131,21 @@ export function Editor({ id }: { id: string }) {
   return (
     <article>
       <h2>{data.title}</h2>
+      {data.brief && (
+        <p>
+          {[
+            data.brief.format,
+            data.duration && durations[data.duration],
+            data.brief.language !== 'Auto' && data.brief.language,
+            data.brief.tone,
+            data.brief.audience && 'For ' + data.brief.audience,
+            data.brief.action && 'CTA · ' + data.brief.action,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      )}
+      {data.kit && <Production kit={data.kit} />}
       <p>Verify all facts, numbers and quotations before recording.</p>
       {data.evidence.length > 0 ? (
         <Evidence items={data.evidence} />
@@ -139,7 +166,7 @@ export function Editor({ id }: { id: string }) {
       </label>
       <Prompter content={content} />
       <div className="xp-words">
-        {words} words · About {Math.ceil(words / 140)} min at 140 words/min
+        {words} words · About {Math.floor(seconds / 60)} min {seconds % 60} sec at 140 words/min
       </div>
       <button
         className="quiet"
@@ -177,6 +204,7 @@ export function Editor({ id }: { id: string }) {
           <strong>{key}</strong> · {value}
         </p>
       ))}
+      {data.duration !== 'short' && <MakeShort id={id} disabled={dirty || busy} />}
       <details>
         <summary>Revision history</summary>
         {revisions.status}

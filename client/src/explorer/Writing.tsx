@@ -1,3 +1,4 @@
+import { defaultBrief, Direction, durations } from './Brief';
 import { useState } from 'react';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { useStudio } from '../services/studioApi';
@@ -6,7 +7,7 @@ import { Editor, Style } from './Editor';
 import { date, Icon, Login } from './UI';
 import './forms.css';
 
-type Draft = { _id: string; title: string; updatedAt: string };
+type Draft = { _id: string; title: string; updatedAt: string; duration?: keyof typeof durations };
 export function Composer({
   videoId,
   picks,
@@ -19,6 +20,7 @@ export function Composer({
   const user = useAppSelector((s) => s.auth.user);
   const resume = useLocation().state?.resume;
   const [topic, setTopic] = useState(resume?.topic ?? '');
+  const [brief, setBrief] = useState<typeof defaultBrief>(resume?.brief ?? defaultBrief);
   const [length, setLength] = useState(resume?.length ?? 'medium');
   const { act, busy, status, output } = useStudio<never>('');
   const [regenerate, setRegenerate] = useState(false);
@@ -27,14 +29,15 @@ export function Composer({
       className="xp-compose"
       onSubmit={(e) => {
         e.preventDefault();
-        if (user) void act('explore/scripts', 'POST', { topic, length, videoId, pages, ids, regenerate });
+        if (user)
+          void act('explore/scripts', 'POST', { topic, brief, length, videoId, pages, ids, regenerate });
       }}
     >
       {!videoId && (
         <label>
           Video topic
           <textarea
-            rows={4}
+            rows={3}
             required
             maxLength={350}
             placeholder="What should viewers learn or experience?"
@@ -43,14 +46,14 @@ export function Composer({
           />
         </label>
       )}
-      <label>
-        Script length
-        <select value={length} onChange={(e) => setLength(e.target.value)}>
-          <option value="short">Short</option>
-          <option value="medium">Medium</option>
-          <option value="long">Long</option>
-        </select>
-      </label>
+      <Direction
+        brief={brief}
+        change={setBrief}
+        length={length}
+        setLength={setLength}
+        suggest={!videoId && !topic.trim() ? setTopic : undefined}
+      />
+      <p>Includes narration, alternative hooks and titles, a shot list and publishing copy.</p>
       {user ? (
         <>
           <label>
@@ -72,7 +75,7 @@ export function Composer({
           )}
         </>
       ) : (
-        <Login label="Sign in to generate" resume={{ topic, length, videoId, picks }} />
+        <Login label="Sign in to generate" resume={{ topic, brief, length, videoId, picks }} />
       )}
     </form>
   );
@@ -139,7 +142,10 @@ export default function Writing() {
                 to={'/scripts/' + d._id}
               >
                 {d.title}
-                <small>{date(d.updatedAt)}</small>
+                <small>
+                  {d.duration && durations[d.duration] + ' · '}
+                  {date(d.updatedAt)}
+                </small>
               </Link>
             ))}
         </aside>
