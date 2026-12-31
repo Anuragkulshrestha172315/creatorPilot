@@ -18,11 +18,17 @@ The working branch is `feature/channel-explorer`. The user pivoted to a public c
 
 - GET /api/v1/explore/videos?q= supports rate-limited video keyword search with batched video details. The default feed remains shuffled. Added duration filtering, comment sorting, up to three videos in a session comparison, improved mobile controls and separate profile and channel avatar styling.
 - Added draft search, estimated reading time, clipboard and text export, and a teleprompter with speed, font and mirror controls. Chrome checks used live public search plus synthetic account and writing data.
-- Root Dockerfile serves the built client and API on one origin with SERVE_STUDIO. The separate Dockerfiles still support the local stack. render.yaml targets render-studio with manual deploys. Blueprint schema validated locally. No hosted deployment verified. Render account access, dedicated secrets, the Google origin and real provider checks remain outstanding.
+- Root Dockerfile serves the built client and API on one origin with SERVE_STUDIO. The separate Dockerfiles still support the local stack. render.yaml targets render-studio with manual deploys. Blueprint schema validated locally. No hosted deployment verified. Render account access, dedicated secrets, the hosted Google origin and real provider checks remain outstanding.
 
-### 2026-12-31 · Google sign-in blocked
+### 2026-12-31 · Account storage recovery
 
-- Live Chrome checks showed HTTP 200 on /api/v1/auth/google and the GIS script, then HTTP 403 on /gsi/button with an unauthorized origin error on localhost ports 5174 and 5173. A loaded iframe alone does not verify login. Keep the API origin restriction. See README for the pending Google Cloud change. Retest the actual button, popup and session after registration.
+- Google account selection was followed by 30-second MongoServerSelectionError failures. Atlas reported the current IP missing. Added only the approved current /32 without expiration to the existing project. The original replica set reported a writable primary and /api/v1/ready returned 200 for both MongoDB and Redis. If the public IP changes, check Atlas network access and review stale entries.
+- GoogleLogin now shows progress and ignores duplicate submissions. Password and Google sign-in return a prompt 503 on a disconnected database. The error handler sanitizes database network failures. Verified 75 tests, both builds, and simulated callback, retry and redirect in Chrome.
+
+### 2026-12-31 · Local Google OAuth origins fixed
+
+- The active Google Cloud web client had no JavaScript origins. Added http://localhost:5174 and http://localhost, confirmed both persisted, and preserved the existing caption redirect.
+- Verified in clean Chrome that /gsi/button changed from 403 to 200 and the real popup displayed Google sign-in for CreatorPilot. No account was selected. Credential exchange and the resulting session still need a live user check. Use port 5174. Register any other origin, including the hosted HTTPS URL, separately.
 
 ### 2026-12-31 · Video discovery and private accounts
 
