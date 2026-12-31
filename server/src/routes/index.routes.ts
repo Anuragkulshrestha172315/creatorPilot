@@ -30,6 +30,7 @@ const account = createAccountController({
 });
 indexRouter.use('/account', authenticate, createUserRateLimiter(40));
 indexRouter.get('/account', account.profile);
+indexRouter.patch('/account/preferences', account.preferences);
 indexRouter.patch('/account/saved', account.bookmark);
 indexRouter.get('/account/usage', account.usage);
 indexRouter.get('/account/export', createUserRateLimiter(4), account.export);

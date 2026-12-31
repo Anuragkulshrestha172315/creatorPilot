@@ -125,7 +125,7 @@ test('profile edits and bookmarks validate the payload and use the authenticated
     calls.push(args);
     return {};
   };
-  const c = createAccountController({ dao: { rename: record, bookmark: record } });
+  const c = createAccountController({ dao: { rename: record, bookmark: record, updatePreferences: record } });
   const invoke = (fn, body) =>
     new Promise((resolve, reject) =>
       fn(
@@ -139,13 +139,45 @@ test('profile edits and bookmarks validate the payload and use the authenticated
         reject,
       ),
     );
+  await invoke(c.preferences, {
+    group: 'recording',
+    value: { wpm: 145, speed: 30, size: 36, mirror: true, email: 'other@example.test' },
+  });
   await invoke(c.rename, { name: ' Pilot ', bio: 'Creator', niche: 'Video', email: 'other@example.test' });
   await invoke(c.bookmark, { id: 'abcdefghijk', save: true });
   await assert.rejects(invoke(c.rename, { name: 'Pilot', bio: 'x'.repeat(401) }), /length/);
   await assert.rejects(invoke(c.bookmark, { id: 'invalid', save: true }), /bookmark/);
   await assert.rejects(invoke(c.bookmark, { id: 'abcdefghijk', save: 'false' }), /bookmark/);
   assert.deepEqual(calls, [
+    ['owner', { recording: { wpm: 145, speed: 30, size: 36, mirror: true } }],
     ['owner', 'Pilot', 'Creator', 'Video'],
     ['owner', 'abcdefghijk', true],
   ]);
+});
+
+test('preference groups validate enums, limits, flags and text', async () => {
+  const { preferenceUpdate } = await import('../dist/services/preferences.service.js');
+  const writing = {
+    brief: { format: 'Story', tone: 'Playful', language: 'Hinglish', audience: ' Viewers ', action: 'Share' },
+    length: 'short',
+    followLanguage: false,
+  };
+  assert.equal(preferenceUpdate({ group: 'writing', value: writing }).writing.brief.audience, 'Viewers');
+  const recording = { wpm: 140, size: 40, speed: 40, mirror: true };
+  const discovery = { ideas: true, subscriptions: false, sort: 'latest', duration: 'medium' };
+  for (const [group, value] of [
+    ['email', {}],
+    ['writing', { ...writing, brief: { opening: 'unknown' } }],
+    ['writing', { ...writing, brief: { notes: 'x'.repeat(161) } }],
+    ['writing', { ...writing, length: 'extra' }],
+    ['writing', { ...writing, brief: { language: 'unknown' } }],
+    ['writing', { ...writing, brief: { action: 'a'.repeat(161) } }],
+    ['discovery', { ...discovery, sort: 'other' }],
+    ['discovery', { ...discovery, ideas: 'true' }],
+    ['recording', { ...recording, speed: 120 }],
+    ['recording', { ...recording, wpm: 0 }],
+    ['recording', { ...recording, size: 25.5 }],
+  ]) {
+    assert.throws(() => preferenceUpdate({ group, value }), { statusCode: 400 });
+  }
 });

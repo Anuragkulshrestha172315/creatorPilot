@@ -1,3 +1,4 @@
+import { preferenceUpdate } from '../services/preferences.service.js';
 import { AppError } from '../utils/AppError.js';
 import { channelPattern, videoPattern } from '../services/explore.service.js';
 import type * as account from '../dao/account.dao.js';
@@ -16,6 +17,7 @@ export function createAccountController({
     usage: endpoint((u) => dao.usage(u)),
     export: endpoint((u) => dao.exportAccount(u)),
     profile: endpoint((u) => dao.profile(u)),
+    preferences: endpoint((u, b) => dao.updatePreferences(u, preferenceUpdate(b))),
     bookmark: endpoint((u, b) => {
       if (
         typeof b.id !== 'string' ||
