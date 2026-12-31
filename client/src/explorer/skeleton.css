@@ -76,10 +76,6 @@
     background: linear-gradient(105deg, transparent 20%, var(--glow), transparent 80%);
     animation: xp-sheen 1.55s ease-in-out infinite;
   }
-  .xp-feed,
-  .xp-card {
-    animation: xp-arrive 0.26s ease-out;
-  }
 }
 @keyframes xp-sheen {
   from {
@@ -87,16 +83,6 @@
   }
   to {
     transform: translateX(100%);
-  }
-}
-@keyframes xp-arrive {
-  from {
-    opacity: 0;
-    translate: 0 5px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
   }
 }
 .xp-image {

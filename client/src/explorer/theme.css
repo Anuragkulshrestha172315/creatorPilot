@@ -108,7 +108,6 @@ body {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html,
   .xp-comments,
   .xp-chart details {
     scroll-behavior: smooth;
