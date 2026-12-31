@@ -1,3 +1,4 @@
+import { usePreferences } from './Preferences';
 import { useCopy } from './ScriptLanguage';
 import { useState } from 'react';
 const formats = {
@@ -38,15 +39,32 @@ export const defaultBrief = {
   tone: 'My style',
   audience: '',
   action: '',
+  opening: 'Automatic',
+  notes: '',
 };
 type Brief = typeof defaultBrief;
 export function useBrief(initial: Brief, resume?: Brief) {
   const { language } = useCopy();
-  const [state, set] = useState(() => ({ locale: language, brief: resume ?? { ...initial, language } }));
-  // A new interface selection resets the output default without clearing other settings.
-  const brief = state.locale === language ? state.brief : { ...state.brief, language };
-  if (state.locale !== language) set({ locale: language, brief });
-  return [brief, (next: Brief) => set({ locale: language, brief: next })] as const;
+  const { writing } = usePreferences();
+  const [edit, change] = useState<{ locale: string; brief: Brief } | undefined>(() =>
+    resume ? { locale: language, brief: resume } : undefined,
+  );
+  const base = writing?.brief ?? initial;
+  const brief = edit?.brief ?? {
+    ...base,
+    language: writing?.followLanguage === false ? base.language : language,
+  };
+  if (edit && edit.locale !== language)
+    change({
+      locale: language,
+      brief: { ...brief, language: writing?.followLanguage === false ? brief.language : language },
+    });
+  return [brief, (next: Brief) => change({ locale: language, brief: next })] as const;
+}
+export function useDuration(fallback: string, resume?: string) {
+  const { writing } = usePreferences();
+  const [value, set] = useState(resume);
+  return [value ?? writing?.length ?? fallback, set] as const;
 }
 export const durations = { short: 'Short · 45–60 sec', medium: '3–5 min', long: '8–10 min' };
 export function Direction({
@@ -55,11 +73,15 @@ export function Direction({
   length,
   setLength,
   suggest,
+  settings = false,
+  languageLocked = false,
 }: {
   brief: Brief;
   change: (next: Brief) => void;
   length: string;
   setLength: (value: string) => void;
+  settings?: boolean;
+  languageLocked?: boolean;
   suggest?: (value: string) => void;
 }) {
   const { t } = useCopy();
@@ -109,7 +131,11 @@ export function Direction({
       <div className="xp-direction">
         <label>
           {t('Output language')}
-          <select value={brief.language} onChange={(e) => change({ ...brief, language: e.target.value })}>
+          <select
+            disabled={languageLocked}
+            value={brief.language}
+            onChange={(e) => change({ ...brief, language: e.target.value })}
+          >
             {[
               'Auto',
               'English',
@@ -139,7 +165,7 @@ export function Direction({
           </select>
         </label>
       </div>
-      <details className="xp-target">
+      <details className="xp-target" open={settings || undefined}>
         <summary>
           {t('Audience & call to action')}
           {(brief.audience || brief.action) && ' · ' + t('Added')}
@@ -164,6 +190,43 @@ export function Direction({
             onChange={(e) => change({ ...brief, action: e.target.value })}
           />
         </label>
+      </details>
+      <details className="xp-target" open={settings || undefined}>
+        <summary>
+          {t('Hooks & writing notes')}
+          {(brief.notes || (brief.opening && brief.opening !== 'Automatic')) && ' · ' + t('Added')}
+        </summary>
+        <label>
+          {t('Opening style')}
+          <select
+            value={brief.opening ?? 'Automatic'}
+            onChange={(e) => change({ ...brief, opening: e.target.value })}
+          >
+            {[
+              'Automatic',
+              'Ask a question',
+              'Show the result',
+              'Open with a story',
+              'Challenge a myth',
+              'Start with a problem',
+            ].map((k) => (
+              <option key={k} value={k}>
+                {t(k)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t('Writing notes')}
+          <textarea
+            rows={3}
+            maxLength={160}
+            value={brief.notes ?? ''}
+            placeholder={t('Use short sentences, skip jargon and finish with a practical tip.')}
+            onChange={(e) => change({ ...brief, notes: e.target.value })}
+          />
+        </label>
+        <small>{t('These notes are shared with the AI when you generate a script.')}</small>
       </details>
     </>
   );

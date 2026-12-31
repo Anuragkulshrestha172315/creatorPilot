@@ -78,7 +78,14 @@ export function useStudio<T>(url: string) {
       {t(job ? (task?.status === 'running' ? 'Writing…' : 'Queued…') : busy ? 'Working…' : notice)}
     </p>
   );
-  return { output, data: read.currentData?.data as T | undefined, act, busy, status };
+  return {
+    output,
+    data: read.currentData?.data as T | undefined,
+    act,
+    busy,
+    failed: !!(failure || error),
+    status,
+  };
 }
 export type Source = { type: string; id: string; videoId: string; text: string };
 export function Evidence({ items }: { items: Source[] }) {

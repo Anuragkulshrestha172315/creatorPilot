@@ -1,7 +1,14 @@
+import type { Preferences } from './Preferences';
 import { useStudio } from '../services/studioApi';
 import { useAppSelector } from '../store/hooks';
 import { Icon } from './UI';
-export type Account = { name: string; bio?: string; niche?: string; saved?: string[] };
+export type Account = {
+  preferences?: Partial<Preferences>;
+  name: string;
+  bio?: string;
+  niche?: string;
+  saved?: string[];
+};
 export function SaveButton({ id, kind }: { id: string; kind: string }) {
   const user = useAppSelector((s) => s.auth.user);
   const { data, act, status, busy } = useStudio<Account>('account');
