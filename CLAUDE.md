@@ -17,6 +17,7 @@ The working branch is `feature/channel-explorer`. The user pivoted to a public c
 ### Discover and the script workshop
 
 - Discover rotates three of eight original script starters. New ideas excludes the current set. Opening /ideas/:slug allows public editing and copying. Signing in resumes the settings, text and message. The conversation lives on the page and each successful rewrite saves a separate private script and production kit.
+- The script workshop supports English, Hindi and Hinglish interface copy; the eight starter scripts have Hindi and Hinglish versions. The language preference is stored locally.
 - For signed-in users, the subscription section sits after the first nine public videos and before subsequent scroll batches. It requires the existing in-memory My YouTube grant. The browser reads six subscribed channels per group and up to five uploads each. Rankings filter to public videos and available lifetime counts. Users can select a channel, change metric, compare against median views and expand their own analytics. No new Google scopes.
 
 ### Appearance and motion
@@ -302,6 +303,8 @@ Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` a
 
 ### Creator writing
 
+The script language picker uses creatorpilot.scriptLanguage in local storage. Selecting English, Hindi or Hinglish sets the brief language default. Output language can override it per draft. The script shelf and untouched starter content switch immediately. User text and saved drafts stay intact. Production and feedback prompts specify Devanagari Hindi or Roman Hinglish. No API schema changes.
+
 POST /api/v1/explore/scripts accepts adaptation with text (12,000 characters), request (600), and up to four prior request strings (600 each). The tailor job uses existing chat limits. GET /api/v1/writing-jobs/:id resolves narration from the owner-scoped saved script and returns content, reply and scriptId. Deleted drafts are unavailable. The script route permits 128 KB JSON for multilingual text.
 
 Authenticated POST /api/v1/explore/scripts accepts an optional brief with format, language, tone, audience and action for a topic or selected comment IDs and page tokens. To adapt a saved draft, submit sourceScriptId with length short. The writing worker resolves the current user's unexpired source, retains evidence and caps derived expiry at the source and style deadlines. The production1 cache key includes normalized direction and source ID and content for adaptations. The same writing call produces narration and bounded kit fields. GET /api/v1/scripts/:id includes brief, duration, kit and sourceScriptId when present.
@@ -364,6 +367,10 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-01 · Script languages
+
+Localized the eight script picks, workshop, brief, follow-up composer, editor, production kit and teleprompter controls. Verified 81 tests, both builds, app readiness and mobile Chrome fixtures for language persistence, draft safety, all starters, rewriting, output overrides and mixed-page follow-ups. Live Gemini language quality remains unverified.
 
 ### 2027-01-01 · Script picks and subscription insights
 

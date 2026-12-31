@@ -1,8 +1,10 @@
+import { useCopy, LanguagePicker } from './ScriptLanguage';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useStudio } from '../services/studioApi';
 import { useAppSelector } from '../store/hooks';
-import { Direction, defaultBrief } from './Brief';
+import { localized } from './localizedIdeas';
+import { useBrief, Direction, defaultBrief } from './Brief';
 import { Icon, Login } from './UI';
 import './home.css';
 
@@ -94,30 +96,36 @@ function draw(exclude: Idea[] = []) {
   return Array.from({ length: 3 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
 }
 export function IdeaShelf() {
+  const { language, lang, t } = useCopy();
   const [list, setList] = useState(() => draw());
   return (
-    <section aria-label="Script ideas">
+    <section lang={lang} aria-label={t('Script picks')}>
       <div className="xp-row xp-section">
-        <h2>Script picks</h2>
-        <button className="xp-btn" onClick={() => setList(draw(list))}>
-          <Icon name="shuffle" />
-          New ideas
-        </button>
+        <h2>{t('Script picks')}</h2>
+        <div className="xp-actions">
+          <LanguagePicker />
+          <button className="xp-btn" onClick={() => setList(draw(list))}>
+            <Icon name="shuffle" />
+            {t('New ideas')}
+          </button>
+        </div>
       </div>
       <div className="xp-picks">
-        {list.map((i) => (
-          <Link className="xp-pick" key={i.slug} to={'/ideas/' + i.slug}>
-            <span>
-              <Icon name="spark" />
-              {i.format}
-            </span>
-            <h3>{i.title}</h3>
-            <p>{i.text.split('\n')[0]}</p>
-            <b>
-              Open & tailor <Icon name="arrow" />
-            </b>
-          </Link>
-        ))}
+        {list
+          .map((i) => localized(i, language))
+          .map((i) => (
+            <Link className="xp-pick" key={i.slug} to={'/ideas/' + i.slug}>
+              <span>
+                <Icon name="spark" />
+                {t(i.format)}
+              </span>
+              <h3>{i.title}</h3>
+              <p>{i.text.split('\n')[0]}</p>
+              <b>
+                {t('Open & tailor')} <Icon name="arrow" />
+              </b>
+            </Link>
+          ))}
       </div>
     </section>
   );
@@ -136,14 +144,16 @@ const suggestions = [
   'End with a cliffhanger',
 ];
 type Turn = { request: string; reply: string; scriptId: string; content: string };
-function Workshop({ idea }: { idea: Idea }) {
+function Workshop({ idea: original }: { idea: Idea }) {
   const user = useAppSelector((s) => s.auth.user);
+  const { language, lang, t } = useCopy();
+  const idea = localized(original, language);
   const resume = useLocation().state?.resume;
-  const [text, setText] = useState<string>(resume?.text ?? idea.text);
-  const [topic, setTopic] = useState<string>(resume?.topic ?? idea.title);
-  const [brief, change] = useState<typeof defaultBrief>(
-    resume?.brief ?? { ...defaultBrief, format: idea.format },
-  );
+  const [editedText, setText] = useState<string | undefined>(resume?.text);
+  const [editedTopic, setTopic] = useState<string | undefined>(resume?.topic);
+  const text = editedText ?? idea.text;
+  const topic = editedTopic ?? idea.title;
+  const [brief, change] = useBrief({ ...defaultBrief, format: idea.format }, resume?.brief);
   const [length, setLength] = useState<string>(resume?.length ?? 'short');
   const [request, setRequest] = useState<string>(resume?.request ?? '');
   const [turns, add] = useState<Turn[]>([]);
@@ -168,18 +178,19 @@ function Workshop({ idea }: { idea: Idea }) {
     <>
       <Link to="/" className="xp-back">
         <Icon name="back" />
-        Discover
+        {t('Discover')}
       </Link>
-      <div className="xp-intro">
+      <div className="xp-intro" lang={lang}>
         <div>
-          <h1>Script workshop</h1>
-          <p>Edit the script or describe what you want to change.</p>
+          <h1>{t('Script workshop')}</h1>
+          <p>{t('Edit the script or describe what you want to change.')}</p>
         </div>
+        <LanguagePicker disabled={busy} />
       </div>
-      <div className="xp-columns">
+      <div className="xp-columns" lang={lang}>
         <section className="xp-box xp-compose">
           <label>
-            Video topic
+            {t('Video topic')}
             <input
               className="xp-input"
               value={topic}
@@ -189,7 +200,7 @@ function Workshop({ idea }: { idea: Idea }) {
             />
           </label>
           <label>
-            Script
+            {t('Script')}
             <textarea
               rows={13}
               value={text}
@@ -202,25 +213,27 @@ function Workshop({ idea }: { idea: Idea }) {
             />
           </label>
           <div className="xp-row">
-            <span>{text.trim().split(/\s+/).filter(Boolean).length} words</span>
+            <span>
+              {text.trim().split(/\s+/).filter(Boolean).length} {t('words')}
+            </span>
             <button
               className="xp-btn"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(text);
-                  copy('Copied');
+                  copy(t('Copied'));
                 } catch {
-                  copy('Select the text to copy manually.');
+                  copy(t('Select the text to copy manually.'));
                 }
               }}
             >
-              Copy script
+              {t('Copy script')}
             </button>
           </div>
           <span role="status">{copied}</span>
           {turns.length > 0 && (
             <label>
-              Restore a version
+              {t('Restore a version')}
               <select
                 value=""
                 disabled={busy}
@@ -232,18 +245,18 @@ function Workshop({ idea }: { idea: Idea }) {
                   if (
                     next &&
                     next !== text &&
-                    confirm('Replace the text in the workshop? Saved drafts stay in your library.')
+                    confirm(t('Replace the text in the workshop? Saved drafts stay in your library.'))
                   ) {
-                    setText(next);
+                    setText(value === 'starter' ? undefined : next);
                     copy('');
                   }
                 }}
               >
-                <option value="">Choose a version…</option>
-                <option value="starter">Original starter</option>
-                {turns.map((t, i) => (
-                  <option key={t.scriptId} value={t.scriptId}>
-                    Version {i + 1}
+                <option value="">{t('Choose a version\u2026')}</option>
+                <option value="starter">{t('Original starter')}</option>
+                {turns.map((turn, i) => (
+                  <option key={turn.scriptId} value={turn.scriptId}>
+                    {t('Version')} {i + 1}
                   </option>
                 ))}
               </select>
@@ -258,7 +271,7 @@ function Workshop({ idea }: { idea: Idea }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!user || busy || !topic.trim() || !text.trim()) return;
-            submitted.current = request.trim() || 'Polish this script using my settings.';
+            submitted.current = request.trim() || t('Polish this script using my settings.');
             void act('explore/scripts', 'POST', {
               topic,
               length,
@@ -271,24 +284,25 @@ function Workshop({ idea }: { idea: Idea }) {
             });
           }}
         >
-          <h2>Script assistant</h2>
+          <h2>{t('Script assistant')}</h2>
           <p>
-            Each message uses one AI chat request and saves a draft with a production kit. Chat history and
-            unsent edits stay on this page.
+            {t(
+              'Each message uses one AI chat request and saves a draft with a production kit. Chat history and unsent edits stay on this page.',
+            )}
           </p>
-          <div className="xp-thread" ref={thread} role="log" aria-label="Script conversation">
-            {turns.map((t, n) => (
-              <div key={t.scriptId}>
-                <p>{t.request}</p>
-                <div>{t.reply}</div>
-                <Link className="xp-back" target="_blank" rel="noopener" to={'/scripts/' + t.scriptId}>
-                  Open version {n + 1} & kit →
+          <div className="xp-thread" ref={thread} role="log" aria-label={t('Script conversation')}>
+            {turns.map((turn, n) => (
+              <div key={turn.scriptId}>
+                <p>{turn.request}</p>
+                <div>{turn.reply}</div>
+                <Link className="xp-back" target="_blank" rel="noopener" to={'/scripts/' + turn.scriptId}>
+                  {t('Open version')} {n + 1} {t('& kit →')}
                 </Link>
               </div>
             ))}
           </div>
           <div className="xp-prompts">
-            {suggestions.map((s) => (
+            {suggestions.map(t).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -301,23 +315,26 @@ function Workshop({ idea }: { idea: Idea }) {
             ))}
           </div>
           <label>
-            Message
+            {t('Message')}
             <textarea
               rows={4}
               value={request}
               maxLength={600}
               disabled={busy}
-              placeholder="Rewrite this for students in Hinglish. Keep the first line."
+              placeholder={t('Rewrite this for students in Hinglish. Keep the first line.')}
               onChange={(e) => setRequest(e.target.value)}
             />
           </label>
           {user ? (
             <button className="xp-btn primary" disabled={busy || !text.trim() || !topic.trim()}>
               <Icon name="spark" />
-              {busy ? 'Rewriting…' : request.trim() ? 'Send & rewrite' : 'Apply settings'}
+              {t(busy ? 'Rewriting…' : request.trim() ? 'Send & rewrite' : 'Apply settings')}
             </button>
           ) : (
-            <Login label="Sign in to tailor" resume={{ text, topic, brief, length, request }} />
+            <Login
+              label={t('Sign in to tailor')}
+              resume={{ text: editedText, topic: editedTopic, brief, length, request }}
+            />
           )}
           {status}
         </form>

@@ -1,3 +1,4 @@
+import { useCopy } from './ScriptLanguage';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStudio } from '../services/studioApi';
@@ -14,42 +15,50 @@ const labels = {
 export type Kit = Record<keyof typeof labels, string>;
 
 export function Production({ kit }: { kit: Kit }) {
+  const { t } = useCopy();
   const [notice, setNotice] = useState('');
   async function copy(label: string, value: string) {
     try {
       await navigator.clipboard.writeText(value);
-      setNotice(label + ' copied.');
+      setNotice(label);
     } catch {
-      setNotice('Select the text to copy it manually.');
+      setNotice('error');
     }
   }
   const keys = Object.keys(labels) as (keyof Kit)[];
   return (
     <details className="xp-kit">
-      <summary>Production kit · Hooks, shots & publishing</summary>
-      <p>Based on the first draft. Check these notes after editing.</p>
+      <summary>{t('Production kit \u00b7 Hooks, shots & publishing')}</summary>
+      <p>{t('Based on the first draft. Check these notes after editing.')}</p>
       <button
         type="button"
-        onClick={() => copy('Kit', keys.map((k) => labels[k] + '\n' + kit[k]).join('\n\n'))}
+        onClick={() => copy('Kit', keys.map((k) => t(labels[k]) + '\n' + kit[k]).join('\n\n'))}
       >
-        Copy kit
+        {t('Copy kit')}
       </button>
       {keys.map((k) => (
         <section key={k}>
-          <strong>{labels[k]}</strong>
+          <strong>{t(labels[k])}</strong>
           <p>{kit[k]}</p>
-          <button className="quiet" aria-label={'Copy ' + labels[k]} onClick={() => copy(labels[k], kit[k])}>
-            Copy
+          <button
+            className="quiet"
+            aria-label={t('Copy') + ' ' + t(labels[k])}
+            onClick={() => copy(t(labels[k]), kit[k])}
+          >
+            {t('Copy')}
           </button>
-          {notice.startsWith(labels[k]) && <span role="status">{notice}</span>}
+          {notice === t(labels[k]) && <span role="status">{t('Copied.')}</span>}
         </section>
       ))}
-      <span role="status">{notice.startsWith('Kit') || notice.startsWith('Select') ? notice : ''}</span>
+      <span role="status">
+        {notice === 'Kit' ? t('Copied.') : notice === 'error' ? t('Select the text to copy manually.') : ''}
+      </span>
     </details>
   );
 }
 
 export function MakeShort({ id, disabled }: { id: string; disabled: boolean }) {
+  const { t } = useCopy();
   const { act, busy, status, output } = useStudio<never>('');
   return (
     <div>
@@ -58,11 +67,11 @@ export function MakeShort({ id, disabled }: { id: string; disabled: boolean }) {
         className="quiet"
         onClick={() => act('explore/scripts', 'POST', { sourceScriptId: id, length: 'short' })}
       >
-        {busy ? 'Adapting…' : 'Turn into a Short'}
+        {t(busy ? 'Adapting…' : 'Turn into a Short')}
       </button>
-      <small>Uses your saved text. The original stays in your library.</small>
+      <small>{t('Uses your saved text. The original stays in your library.')}</small>
       {status}
-      {output.scriptId && <Link to={'/scripts/' + output.scriptId}>Open Short →</Link>}
+      {output.scriptId && <Link to={'/scripts/' + output.scriptId}>{t('Open Short \u2192')}</Link>}
     </div>
   );
 }

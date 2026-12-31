@@ -1,3 +1,4 @@
+import { ScriptLanguages } from './explorer/ScriptLanguage';
 import { IdeaStudio } from './explorer/Ideas';
 import LegalPage from './pages/LegalPage';
 import { Navigate, Route, Routes } from 'react-router-dom';
@@ -17,30 +18,32 @@ import Profile from './explorer/Profile';
 import { Saved } from './explorer/Saved';
 export default function App() {
   return (
-    <Routes>
-      <Route path="/terms" element={<LegalPage />} />
-      <Route path="/privacy" element={<LegalPage privacy />} />
-      <Route element={<Explorer />}>
-        <Route index element={<Discover />} />
-        <Route path="ideas/:slug" element={<IdeaStudio />} />
-        <Route path="channel/:id" element={<ChannelPage />} />
-        <Route path="video/:id" element={<VideoPage />} />
-        <Route element={<ProtectedRoute />}>
-          <Route path="mine" element={<Owner />} />
-          <Route path="profile" element={<Profile />} />
-          <Route path="saved" element={<Saved />} />
+    <ScriptLanguages>
+      <Routes>
+        <Route path="/terms" element={<LegalPage />} />
+        <Route path="/privacy" element={<LegalPage privacy />} />
+        <Route element={<Explorer />}>
+          <Route index element={<Discover />} />
+          <Route path="ideas/:slug" element={<IdeaStudio />} />
+          <Route path="channel/:id" element={<ChannelPage />} />
+          <Route path="video/:id" element={<VideoPage />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="mine" element={<Owner />} />
+            <Route path="profile" element={<Profile />} />
+            <Route path="saved" element={<Saved />} />
+          </Route>
+          <Route path="scripts/:id?" element={<Writing />} />
         </Route>
-        <Route path="scripts/:id?" element={<Writing />} />
-      </Route>
-      <Route element={<GuestRoute />}>
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/check-email" element={<CheckEmailPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route element={<GuestRoute />}>
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/check-email" element={<CheckEmailPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </ScriptLanguages>
   );
 }

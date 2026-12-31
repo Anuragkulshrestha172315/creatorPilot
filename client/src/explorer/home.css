@@ -168,3 +168,35 @@
     gap: 4px;
   }
 }
+.xp-language {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  color: var(--purple);
+}
+.xp-language svg {
+  position: absolute;
+  left: 11px;
+  pointer-events: none;
+}
+.xp .xp-language select {
+  padding-left: 36px;
+  min-width: 119px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.xp [lang='hi'] :is(h1, h2, h3) {
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+.xp [lang='hi'] {
+  letter-spacing: normal;
+}
+.xp-intro .xp-language {
+  margin-block: 8px;
+}
+.xp-box > .xp-language {
+  margin-bottom: 14px;
+}

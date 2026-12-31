@@ -1,3 +1,4 @@
+import { useCopy } from './ScriptLanguage';
 import { IdeaShelf } from './Ideas';
 import { Following } from './Following';
 import { BackToTop } from './BackToTop';
@@ -15,6 +16,7 @@ import { ChannelCard, Icon, Login, Status } from './UI';
 import './explorer.css';
 
 export function Explorer() {
+  const { t } = useCopy();
   const { pathname } = useLocation();
   const user = useAppSelector((s) => s.auth.user);
   const [session, update] = useState({ token: '', channelId: '' });
@@ -42,7 +44,7 @@ export function Explorer() {
             )}
             <NavLink to="/scripts">
               <Icon name="script" />
-              Scripts
+              {t('Scripts')}
             </NavLink>
             {user && (
               <NavLink to="/saved">

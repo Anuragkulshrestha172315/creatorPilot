@@ -52,12 +52,22 @@ const limits = {
 };
 export const kitKeys = Object.keys(limits);
 
-export function productionPrompt(length: keyof typeof lengths, remix: boolean) {
+export function languageDirection(language?: string) {
+  if (language === 'Hindi')
+    return 'Write natural spoken Hindi in Devanagari. Keep names, URLs and [Verify] intact.';
+  if (language === 'Hinglish')
+    return 'Write natural conversational Hinglish in Latin letters only. Mix spoken Hindi with everyday English, for example “Aaj hum ek simple trick try karenge.” Avoid Devanagari and literal translations.';
+  return language && language !== 'Auto'
+    ? 'Write in the selected language.'
+    : 'Match the language of the supplied script or topic.';
+}
+export function productionPrompt(length: keyof typeof lengths, remix: boolean, language?: string) {
   return [
     remix
       ? 'Adapt the supplied saved narration into a standalone Short. Preserve its language, voice and core insight. Focus on one takeaway.'
       : 'Write original narration about the title. Answer each selected audience request. Never impersonate a creator.',
-    'Follow the brief for format, audience, final viewer action, language and tone. Auto means match the topic and style. Hinglish means Hindi mixed with English in Latin script. Explicit preferences override style.',
+    'Follow the brief for format, audience, final viewer action, language and tone. The selected output language takes precedence over examples and source material. Apply it to the title, narration, production kit and any assistant reply. Keep JSON keys unchanged.',
+    languageDirection(language),
     'Explainer: question, cause, difference. Tutorial: preview result, steps, troubleshooting. Story: turning point, setback, lesson. Comparison: criteria, same test, budget recommendations. Challenge: rules, stakes, outcome. Never invent personal experiences or test results.',
     'Use the chosen language throughout. Only spoken lines in hook, sections and closing. Separate paragraphs with blank lines. No headings, directions or markdown in narration. Aim for ' +
       targets[length] +

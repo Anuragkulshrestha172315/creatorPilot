@@ -227,3 +227,14 @@ test('workshop bounds history and script, rejects conflicting sources and scopes
     history: ['Earlier message'],
   });
 });
+
+test('production language applies to narration, assistant replies and publishing content', async () => {
+  const { productionPrompt, languageDirection } = await import('../dist/services/production.service.js');
+  const hindi = productionPrompt('medium', false, 'Hindi');
+  const mixed = productionPrompt('short', true, 'Hinglish');
+  assert.match(hindi, /Hindi in Devanagari/);
+  assert.match(mixed, /Hinglish in Latin letters only/);
+  assert.match(mixed, /production kit and any assistant reply/);
+  assert.doesNotMatch(productionPrompt('short', false, 'English'), /Hinglish/);
+  assert.match(languageDirection('Auto'), /Match the language/);
+});

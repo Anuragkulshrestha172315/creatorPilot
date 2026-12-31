@@ -1,3 +1,4 @@
+import { useCopy } from '../explorer/ScriptLanguage';
 import { Skeleton } from '../explorer/Skeleton';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -22,6 +23,7 @@ const api = channelApi.enhanceEndpoints({ addTagTypes: ['Studio'] }).injectEndpo
   }),
 });
 export function useStudio<T>(url: string) {
+  const { t } = useCopy();
   const userId = useAppSelector((s) => s.auth.user?.id ?? '');
   const read = api.useStudioQuery({ userId, url }, { skip: !userId || !url });
   const [write, result] = api.useChangeStudioMutation();
@@ -73,19 +75,20 @@ export function useStudio<T>(url: string) {
     <Skeleton count={1} />
   ) : (
     <p role="status">
-      {job ? (task?.status === 'running' ? 'Writing…' : 'Queued…') : busy ? 'Working…' : notice}
+      {t(job ? (task?.status === 'running' ? 'Writing…' : 'Queued…') : busy ? 'Working…' : notice)}
     </p>
   );
   return { output, data: read.currentData?.data as T | undefined, act, busy, status };
 }
 export type Source = { type: string; id: string; videoId: string; text: string };
 export function Evidence({ items }: { items: Source[] }) {
+  const { t } = useCopy();
   return (
     <details>
-      <summary>View sources</summary>
+      <summary>{t('View sources')}</summary>
       {items.map((s) => (
         <blockquote key={s.type + s.id}>
-          {s.text} <Link to={'/video/' + s.videoId}>Open video ↗</Link>
+          {s.text} <Link to={'/video/' + s.videoId}>{t('Open video \u2197')}</Link>
         </blockquote>
       ))}
     </details>

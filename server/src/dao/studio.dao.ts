@@ -1,4 +1,10 @@
-import { creativeBrief, kitKeys, productionKit, productionPrompt } from '../services/production.service.js';
+import {
+  languageDirection,
+  creativeBrief,
+  kitKeys,
+  productionKit,
+  productionPrompt,
+} from '../services/production.service.js';
 import { createHash } from 'node:crypto';
 import { Idea } from '../models/Studio.js';
 import { ChannelModel } from '../models/Channel.js';
@@ -251,8 +257,9 @@ export async function processTask(userId: string, _id: string, model: string, ge
     const draft = await script(userId, input.scriptId);
     if (!draft) throw new AppError(404, 'Draft unavailable.');
     const feedback = await generate(
-      'Give one specific editing suggestion per field. Do not rewrite the script.',
-      { draft: draft.content },
+      'Give one specific editing suggestion per field. Do not rewrite the script. ' +
+        languageDirection(draft.brief?.language),
+      { draft: draft.content, language: draft.brief?.language },
       ['hook', 'clarity', 'structure', 'length'],
       600,
     );
@@ -395,7 +402,7 @@ export async function processTask(userId: string, _id: string, model: string, ge
   if (cached) return complete(async () => ({ scriptId: cached._id }));
   const draft = await generate(
     fromExplorer
-      ? productionPrompt(input.length as keyof typeof lengths, !!parent) +
+      ? productionPrompt(input.length as keyof typeof lengths, !!parent, brief?.language) +
           direction +
           ' Keep hook, sections and closing combined under ' +
           (cap - 120) +

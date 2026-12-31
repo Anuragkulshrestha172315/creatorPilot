@@ -1,4 +1,5 @@
-import { defaultBrief, Direction, durations } from './Brief';
+import { useCopy, LanguagePicker } from './ScriptLanguage';
+import { defaultBrief, useBrief, Direction, durations } from './Brief';
 import { useState } from 'react';
 import { Link, useParams, useLocation } from 'react-router-dom';
 import { useStudio } from '../services/studioApi';
@@ -15,18 +16,20 @@ export function Composer({
   videoId?: string;
   picks?: { id: string; page: string; text: string }[];
 }) {
+  const { t, lang } = useCopy();
   const ids = picks?.map((p) => p.id);
   const pages = picks?.map((p) => p.page);
   const user = useAppSelector((s) => s.auth.user);
   const resume = useLocation().state?.resume;
   const [topic, setTopic] = useState(resume?.topic ?? '');
-  const [brief, setBrief] = useState<typeof defaultBrief>(resume?.brief ?? defaultBrief);
+  const [brief, setBrief] = useBrief(defaultBrief, resume?.brief);
   const [length, setLength] = useState(resume?.length ?? 'medium');
   const { act, busy, status, output } = useStudio<never>('');
   const [regenerate, setRegenerate] = useState(false);
   return (
     <form
       className="xp-compose"
+      lang={lang}
       onSubmit={(e) => {
         e.preventDefault();
         if (user)
@@ -35,12 +38,12 @@ export function Composer({
     >
       {!videoId && (
         <label>
-          Video topic
+          {t('Video topic')}
           <textarea
             rows={3}
             required
             maxLength={350}
-            placeholder="What should viewers learn or experience?"
+            placeholder={t('What should viewers learn or experience?')}
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
           />
@@ -53,55 +56,59 @@ export function Composer({
         setLength={setLength}
         suggest={!videoId && !topic.trim() ? setTopic : undefined}
       />
-      <p>Includes narration, alternative hooks and titles, a shot list and publishing copy.</p>
+      <p>{t('Includes narration, alternative hooks and titles, a shot list and publishing copy.')}</p>
       {user ? (
         <>
           <label>
             <input type="checkbox" checked={regenerate} onChange={(e) => setRegenerate(e.target.checked)} />{' '}
-            Write a fresh version
+            {t('Write a fresh version')}
           </label>
           <button
             className="xp-btn primary"
             disabled={busy || (!!videoId && !ids?.length) || (!videoId && !topic.trim())}
           >
             <Icon name="spark" />
-            {busy ? 'Working…' : videoId ? 'Generate follow-up' : 'Generate script'}
+            {t(busy ? 'Working…' : videoId ? 'Generate follow-up' : 'Generate script')}
           </button>
           {status}
           {output.scriptId && (
             <Link className="xp-back" to={'/scripts/' + output.scriptId}>
-              Open saved script <Icon name="arrow" />
+              {t('Open saved script')} <Icon name="arrow" />
             </Link>
           )}
         </>
       ) : (
-        <Login label="Sign in to generate" resume={{ topic, brief, length, videoId, picks }} />
+        <Login label={t('Sign in to generate')} resume={{ topic, brief, length, videoId, picks }} />
       )}
     </form>
   );
 }
 export default function Writing() {
+  const { t, lang } = useCopy();
   const { id } = useParams();
   const [query, filter] = useState('');
   const user = useAppSelector((s) => s.auth.user);
   const { data, status } = useStudio<Draft[]>(user ? 'scripts' : '');
   return (
     <>
-      <div className="xp-intro">
+      <div className="xp-intro" lang={lang}>
         <div>
-          <h1>Scripts</h1>
+          <h1>{t('Scripts')}</h1>
           <p>
-            Start from a topic or select audience requests on any <Link to="/">video</Link>.
+            {t('Start from a topic or select audience requests on any')} <Link to="/">{t('video')}</Link>.
           </p>
         </div>
-        {id && (
-          <Link className="xp-btn" to="/scripts">
-            <Icon name="plus" />
-            New script
-          </Link>
-        )}
+        <div className="xp-actions">
+          <LanguagePicker />{' '}
+          {id && (
+            <Link className="xp-btn" to="/scripts">
+              <Icon name="plus" />
+              {t('New script')}
+            </Link>
+          )}
+        </div>
       </div>
-      <div className="xp-columns">
+      <div className="xp-columns" lang={lang}>
         <div>
           {id && user ? (
             <div className="studio">
@@ -109,7 +116,7 @@ export default function Writing() {
             </div>
           ) : (
             <div className="xp-box">
-              <h2>New video</h2>
+              <h2>{t('New video')}</h2>
               <Composer />
             </div>
           )}
@@ -120,15 +127,15 @@ export default function Writing() {
           )}
         </div>
         <aside className="xp-box">
-          <h2>Draft library</h2>
-          {user ? status : <p>Sign in to save, edit and review scripts.</p>}
-          {data && !data.length && <p>Generated scripts will appear here.</p>}
+          <h2>{t('Draft library')}</h2>
+          {user ? status : <p>{t('Sign in to save, edit and review scripts.')}</p>}
+          {data && !data.length && <p>{t('Generated scripts will appear here.')}</p>}
           {data && data.length > 0 && (
             <input
               type="search"
               className="xp-input"
-              aria-label="Search drafts"
-              placeholder="Search drafts"
+              aria-label={t('Search drafts')}
+              placeholder={t('Search drafts')}
               value={query}
               onChange={(e) => filter(e.target.value)}
             />
@@ -143,7 +150,7 @@ export default function Writing() {
               >
                 {d.title}
                 <small>
-                  {d.duration && durations[d.duration] + ' · '}
+                  {d.duration && t(durations[d.duration]) + ' · '}
                   {date(d.updatedAt)}
                 </small>
               </Link>

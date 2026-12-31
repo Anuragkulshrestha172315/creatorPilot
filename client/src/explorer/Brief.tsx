@@ -1,3 +1,5 @@
+import { useCopy } from './ScriptLanguage';
+import { useState } from 'react';
 const formats = {
   Explainer: [
     'A common myth about phone cameras',
@@ -38,6 +40,14 @@ export const defaultBrief = {
   action: '',
 };
 type Brief = typeof defaultBrief;
+export function useBrief(initial: Brief, resume?: Brief) {
+  const { language } = useCopy();
+  const [state, set] = useState(() => ({ locale: language, brief: resume ?? { ...initial, language } }));
+  // A new interface selection resets the output default without clearing other settings.
+  const brief = state.locale === language ? state.brief : { ...state.brief, language };
+  if (state.locale !== language) set({ locale: language, brief });
+  return [brief, (next: Brief) => set({ locale: language, brief: next })] as const;
+}
 export const durations = { short: 'Short · 45–60 sec', medium: '3–5 min', long: '8–10 min' };
 export function Direction({
   brief,
@@ -52,34 +62,39 @@ export function Direction({
   setLength: (value: string) => void;
   suggest?: (value: string) => void;
 }) {
-  const [example, ...beats] = formats[brief.format];
+  const { t } = useCopy();
+  const [example, ...beats] = formats[brief.format].map(t);
   return (
     <>
       <div className="xp-direction">
         <label>
-          Format
+          {t('Format')}
           <select
             value={brief.format}
             onChange={(e) => change({ ...brief, format: e.target.value as Brief['format'] })}
           >
             {Object.keys(formats).map((f) => (
-              <option key={f}>{f}</option>
+              <option key={f} value={f}>
+                {t(f)}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          Target length
+          {t('Target length')}
           <select value={length} onChange={(e) => setLength(e.target.value)}>
             {Object.entries(durations).map(([key, label]) => (
               <option key={key} value={key}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </select>
         </label>
       </div>
       <div className="xp-beats">
-        <strong>{brief.format} outline</strong>
+        <strong>
+          {t(brief.format)} {t('outline')}
+        </strong>
         <ol>
           {beats.map((beat) => (
             <li key={beat}>{beat}</li>
@@ -87,13 +102,13 @@ export function Direction({
         </ol>
         {suggest && (
           <button type="button" onClick={() => suggest(example)}>
-            Try this topic · {example}
+            {t('Try this topic')} · {example}
           </button>
         )}
       </div>
       <div className="xp-direction">
         <label>
-          Language
+          {t('Output language')}
           <select value={brief.language} onChange={(e) => change({ ...brief, language: e.target.value })}>
             {[
               'Auto',
@@ -107,38 +122,45 @@ export function Direction({
               'Tamil',
               'Telugu',
             ].map((l) => (
-              <option key={l}>{l}</option>
+              <option key={l} value={l}>
+                {t(l)}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          Tone
+          {t('Tone')}
           <select value={brief.tone} onChange={(e) => change({ ...brief, tone: e.target.value })}>
-            {['My style', 'Conversational', 'Energetic', 'Documentary', 'Playful'].map((t) => (
-              <option key={t}>{t}</option>
+            {['My style', 'Conversational', 'Energetic', 'Documentary', 'Playful'].map((tone) => (
+              <option key={tone} value={tone}>
+                {t(tone)}
+              </option>
             ))}
           </select>
         </label>
       </div>
       <details className="xp-target">
-        <summary>Audience & call to action{(brief.audience || brief.action) && ' · Added'}</summary>
+        <summary>
+          {t('Audience & call to action')}
+          {(brief.audience || brief.action) && ' · ' + t('Added')}
+        </summary>
         <label>
-          Who’s watching?
+          {t('Who\u2019s watching?')}
           <input
             className="xp-input"
             value={brief.audience}
             maxLength={160}
-            placeholder="First-time vloggers on a budget"
+            placeholder={t('First-time vloggers on a budget')}
             onChange={(e) => change({ ...brief, audience: e.target.value })}
           />
         </label>
         <label>
-          What should they do next?
+          {t('What should they do next?')}
           <input
             className="xp-input"
             value={brief.action}
             maxLength={160}
-            placeholder="Comment with their setup"
+            placeholder={t('Comment with their setup')}
             onChange={(e) => change({ ...brief, action: e.target.value })}
           />
         </label>
