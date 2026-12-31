@@ -1,9 +1,6 @@
 .xp {
-  --purple: #6044d8;
-  --edge: #e3e4ed;
-  --dim: #666a7d;
-  color: #191b2c;
-  background: #f7f8fc;
+  color: var(--ink);
+  background: var(--paper);
   min-height: 100vh;
   font:
     15px/1.55 -apple-system,
@@ -19,7 +16,7 @@
   margin: auto;
 }
 .xp header {
-  background: white;
+  background: var(--surface);
   border-bottom: 1px solid var(--edge);
 }
 .xp-head,
@@ -77,11 +74,11 @@
 .xp nav a:hover,
 .xp-tags button[aria-pressed='true'] {
   color: var(--purple);
-  background: #f1edff;
+  background: var(--tint);
 }
 .xp-btn {
-  border: 1px solid #dcdfe9;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
   box-shadow: 0 1px 3px #22284407;
   width: fit-content;
   flex-shrink: 0;
@@ -92,7 +89,7 @@
 }
 .xp-btn.primary,
 .xp-search button {
-  background: var(--purple);
+  background: var(--action);
   color: white;
   border-color: transparent;
 }
@@ -153,27 +150,28 @@
   font-size: 16px;
 }
 .xp-search {
-  border: 1px solid #d9dbe7;
+  border: 1px solid var(--line);
   box-shadow: 0 3px 10px #18204d06;
   padding: 7px 7px 7px 16px;
-  background: white;
+  background: var(--surface);
   width: min(420px, 43%);
   border-radius: 14px;
-  color: #757b92;
+  color: var(--dim);
 }
 .xp-search:focus-within {
   border-color: #a294ef;
-  box-shadow: 0 0 0 3px #eae6ff;
+  box-shadow: 0 0 0 3px var(--tint);
 }
 .xp-search input {
+  background: transparent;
   border: none;
   outline: none;
-  color: #202234;
+  color: var(--ink);
   flex: 1;
   min-width: 0;
 }
 .xp-search input::placeholder {
-  color: #74778b;
+  color: var(--dim);
 }
 .xp-search button {
   border-radius: 9px;
@@ -195,16 +193,11 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .xp-card,
-.xp-box,
-.xp-placeholder {
-  background: white;
+.xp-box {
+  background: var(--surface);
   border-radius: 17px;
   border: 1px solid var(--edge);
   box-shadow: 0 2px 5px #17194104;
-}
-.xp-placeholder {
-  height: 300px;
-  background: linear-gradient(#e8e8f1 40%, #fff 40%);
 }
 .xp-card {
   overflow: hidden;
@@ -249,7 +242,7 @@
   font-size: 13px;
 }
 .xp-identity > svg {
-  color: #8c8e9f;
+  color: var(--dim);
   flex-shrink: 0;
 }
 .xp-card:hover svg {
@@ -266,8 +259,8 @@
   width: 54px;
   height: 54px;
   flex-shrink: 0;
-  background: #eeeaff;
-  color: #5c4baf;
+  background: var(--tint);
+  color: var(--purple);
   font-size: 20px;
   font-weight: bold;
 }
@@ -281,7 +274,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 16px 0 19px;
-  border-top: 1px solid #efeff6;
+  border-top: 1px solid var(--edge);
   margin: auto 20px 0;
 }
 .xp-numbers > div {
@@ -292,12 +285,12 @@
 }
 .xp-numbers > div + div {
   padding-left: 20%;
-  border-left: 1px solid #ebecf2;
+  border-left: 1px solid var(--edge);
 }
 .xp-numbers strong {
   font-size: 18px;
   font-weight: 650;
-  color: #232536;
+  color: var(--ink);
   line-height: 1.35;
   letter-spacing: -0.025em;
 }
@@ -313,7 +306,7 @@
 }
 .xp-note {
   padding: 20px;
-  background: #f0edfc;
+  background: var(--tint);
   border-radius: 10px;
 }
 .xp-back {
@@ -364,7 +357,7 @@
   overflow: auto;
 }
 .xp-tabs {
-  background: #eaeaf3;
+  background: var(--edge);
   border-radius: 10px;
   gap: 3px;
   padding: 4px;
@@ -372,13 +365,13 @@
 }
 .xp-tabs button {
   padding: 7px 14px;
-  color: #585b70;
+  color: var(--dim);
   border-radius: 7px;
 }
 .xp-tabs button[aria-pressed='true'] {
   color: var(--purple);
   box-shadow: 0 1px 4px #24234215;
-  background: #fff;
+  background: var(--surface);
 }
 .xp-chart {
   margin-top: 16px;
@@ -398,9 +391,9 @@
 .xp-input,
 .xp-compose textarea {
   padding: 9px 12px;
-  border: 1px solid #d5d6e3;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  background: white;
+  background: var(--surface);
   max-width: 100%;
   font-weight: 400;
 }
@@ -457,8 +450,8 @@
   gap: 6px;
 }
 .xp-tags button {
-  background: #f5f5fa;
-  border: 1px solid #eaeaf3;
+  background: var(--soft);
+  border: 1px solid var(--edge);
   padding: 6px 10px;
   font-size: 13px;
 }
@@ -501,7 +494,7 @@
 }
 .xp blockquote {
   border-left: 3px solid #ab9afe;
-  background: #f7f5ff;
+  background: var(--tint);
   padding: 12px;
   margin: 14px 0;
   font-size: 14px;
@@ -517,18 +510,18 @@
   color: var(--purple);
 }
 .xp .studio article {
-  background: white;
+  background: var(--surface);
   border-color: var(--edge);
   margin-top: 0;
 }
 .xp .studio button {
-  background: var(--purple);
+  background: var(--action);
 }
 .xp .studio button.quiet {
-  background: #efeef7;
+  background: var(--soft);
 }
 .xp [role='alert'] {
-  color: #983538;
+  color: var(--danger);
 }
 @media (max-width: 1000px) {
   .xp-grid {
@@ -670,12 +663,12 @@
   color: var(--purple);
 }
 .xp-auth input {
-  background: white;
+  background: var(--surface);
   border-color: var(--edge);
   border-radius: 9px;
 }
 .xp-auth [type='submit'] {
-  background: var(--purple);
+  background: var(--action);
   border: 0;
   border-radius: 9px;
   color: white;
@@ -700,12 +693,8 @@
   height: 1px;
   background: var(--edge);
 }
-.xp-head > .xp-btn {
-  max-width: 40%;
-  overflow-wrap: anywhere;
-}
 .xp-brand {
-  color: #191b2c;
+  color: var(--ink);
 }
 .xp-tools,
 .xp-actions,
@@ -722,7 +711,7 @@
   font-size: 14px;
 }
 .xp-feed {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--edge);
   border-radius: 15px;
   overflow: hidden;
@@ -752,7 +741,7 @@
   font-size: 13px;
   display: grid;
   place-items: center;
-  background: var(--purple);
+  background: var(--action);
   color: white;
   border-radius: 50%;
   width: 24px;
@@ -778,11 +767,11 @@
   padding: 16px 0;
 }
 .xp-profile details:last-of-type summary {
-  color: #aa3038;
+  color: var(--danger);
 }
 .xp-actions button[aria-pressed='true'] {
   color: var(--purple);
-  background: #f1edff;
+  background: var(--tint);
 }
 @media (max-width: 960px) {
   .xp nav a {
@@ -798,9 +787,6 @@
 @media (max-width: 540px) {
   .xp nav a {
     padding: 8px 5px;
-  }
-  .xp-head > .xp-btn {
-    padding: 8px 10px;
   }
   .xp-tools select {
     min-width: 0;
@@ -856,14 +842,14 @@
   font-size: 13px;
   border-radius: 8px;
   padding: 7px 9px;
-  color: #494d65;
-  background: #f2f4fa;
+  color: var(--ink);
+  background: var(--soft);
   font-weight: 600;
   flex-shrink: 0;
 }
 .xp-compare:hover,
 .xp-compare[aria-pressed='true'] {
-  background: #ece7ff;
+  background: var(--tint);
   color: var(--purple);
 }
 .xp-tray {
@@ -877,7 +863,7 @@
   display: flex;
   align-items: center;
   gap: 15px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--edge);
   box-shadow: 0 8px 45px #16104c3d;
   border-radius: 16px;
@@ -935,7 +921,7 @@
   width: 105px;
   position: sticky;
   left: 0;
-  background: white;
+  background: var(--surface);
 }
 .xp-comparison img {
   border-radius: 8px;
@@ -954,7 +940,7 @@
 }
 .xp .xp-draft.active {
   color: var(--purple);
-  background: #f6f4ff;
+  background: var(--tint);
 }
 .xp nav a {
   white-space: nowrap;
@@ -1075,10 +1061,10 @@
   overflow: hidden;
 }
 .xp-comparison progress::-webkit-progress-bar {
-  background: #eceaf9;
+  background: var(--tint);
 }
 .xp-comparison progress::-webkit-progress-value {
-  background: var(--purple);
+  background: var(--action);
 }
 @media (max-width: 560px) {
   .xp-comparison table {
@@ -1137,8 +1123,8 @@
 }
 .xp-beats,
 .xp .studio .xp-kit {
-  background: #f6f4ff;
-  border: 1px solid #e4dffa;
+  background: var(--tint);
+  border: 1px solid var(--edge);
   border-radius: 14px;
   padding: 16px;
   font-size: 14px;
@@ -1146,7 +1132,7 @@
 }
 .xp-beats strong,
 .xp-beats li::marker {
-  color: #5136bc;
+  color: var(--purple);
   font-weight: 700;
 }
 .xp-beats ol {
@@ -1155,7 +1141,7 @@
   padding-left: 20px;
 }
 .xp-beats button {
-  color: #5136bc;
+  color: var(--purple);
   background: transparent;
   font-weight: 600;
   text-align: left;
@@ -1177,10 +1163,25 @@
   margin: 16px 0;
 }
 .xp .xp-kit section {
-  border-top: 1px solid #ded8f7;
+  border-top: 1px solid var(--edge);
   padding-top: 12px;
   margin-top: 12px;
 }
 .xp .xp-kit p {
   white-space: pre-wrap;
+}
+.xp-top {
+  position: fixed;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  right: 4%;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--purple);
+  box-shadow: 0 4px 20px #16104c22;
+  z-index: 5;
+}
+.xp:has(.xp-tray) .xp-top {
+  bottom: 110px;
 }

@@ -1,3 +1,4 @@
+import { Skeleton, type Shape } from './Skeleton';
 import { Link, useLocation } from 'react-router-dom';
 import { getApiErrorDetails } from '../utils/apiErrors';
 import type { YouTubeThumbnails } from '../types/youtube';
@@ -49,16 +50,14 @@ export function Icon({ name }: { name: keyof typeof paths }) {
     </svg>
   );
 }
-export function Status({ error, retry }: { error?: unknown; retry?: () => void }) {
+export function Status({ error, retry, shape }: { shape?: Shape; error?: unknown; retry?: () => void }) {
   return error ? (
     <div className="xp-note" role="alert">
       {getApiErrorDetails(error, 'Unable to load YouTube.').message}{' '}
       {retry && <button onClick={retry}>Retry</button>}
     </div>
   ) : (
-    <p className="xp-note" role="status">
-      Loading…
-    </p>
+    <Skeleton shape={shape} />
   );
 }
 export function Login({ label = 'Sign in', resume }: { label?: string; resume?: unknown }) {
@@ -87,23 +86,29 @@ export function Portrait({ url, title }: { url?: string; title: string }) {
     </div>
   );
 }
+export function CoverImage({ src, eager = false }: { src: string; eager?: boolean }) {
+  return (
+    <span key={src} className="xp-image" aria-hidden="true">
+      <img
+        loading={eager ? 'eager' : 'lazy'}
+        src={src}
+        alt=""
+        referrerPolicy="no-referrer"
+        onLoad={(e) => {
+          e.currentTarget.dataset.ready = 'true';
+        }}
+        onError={(e) => {
+          e.currentTarget.hidden = true;
+        }}
+      />
+    </span>
+  );
+}
 export function ChannelCard({ item }: { item: Card }) {
   const s = item.statistics;
   return (
     <Link to={'/channel/' + item.id} className="xp-card">
-      <div className="xp-cover">
-        {item.banner && (
-          <img
-            src={item.banner}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            alt=""
-            onError={(e) => {
-              e.currentTarget.hidden = true;
-            }}
-          />
-        )}
-      </div>
+      <div className="xp-cover">{item.banner && <CoverImage src={item.banner} />}</div>
       <div className="xp-identity">
         <Portrait url={thumb(item.snippet.thumbnails)} title={item.snippet.title} />
         <div>
@@ -154,16 +159,22 @@ export function Chart({
       </div>
       <svg viewBox="0 0 600 140" role="img" aria-label={label + ' by date'}>
         {[15, 50, 85, 120].map((y) => (
-          <line key={y} x1={0} x2={600} y1={y} y2={y} stroke="#e9e9f1" strokeDasharray="4 4" />
+          <line key={y} x1={0} x2={600} y1={y} y2={y} stroke="var(--edge)" strokeDasharray="4 4" />
         ))}
         {scaled.length > 1 && (
           <>
             <polygon points={'8,135 ' + line + ' 592,135'} fill="#6955eb" opacity=".08" />
-            <polyline points={line} fill="none" stroke="#6750de" strokeWidth={2.6} strokeLinejoin="round" />
+            <polyline
+              points={line}
+              fill="none"
+              stroke="var(--purple)"
+              strokeWidth={2.6}
+              strokeLinejoin="round"
+            />
           </>
         )}
         {scaled.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r={scaled.length > 50 ? 2 : 3.6} fill="#6750de">
+          <circle key={i} cx={p.x} cy={p.y} r={scaled.length > 50 ? 2 : 3.6} fill="var(--purple)">
             <title>{filtered[i].label + ' · ' + full(filtered[i].value)}</title>
           </circle>
         ))}

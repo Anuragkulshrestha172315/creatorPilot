@@ -5,7 +5,7 @@ import { OwnerAnalytics } from './Owner';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { explorer, type Snapshot } from './api';
-import { Chart, count, date, duration, full, Icon, Portrait, Status, thumb } from './UI';
+import { CoverImage, Chart, count, date, duration, full, Icon, Portrait, Status, thumb } from './UI';
 import type { Video } from '../types/youtube';
 
 export function VideoCard({ video: v }: { video: Video }) {
@@ -13,7 +13,7 @@ export function VideoCard({ video: v }: { video: Video }) {
   return (
     <Link to={'/video/' + v.id} className="xp-video">
       <div>
-        {image && <img loading="lazy" src={image} alt="" />}
+        {image && <CoverImage src={image} />}
         <small>{duration(v.contentDetails.durationSeconds)}</small>
       </div>
       <h3>{v.snippet.title}</h3>
@@ -49,7 +49,7 @@ function Library({ id }: { id: string }) {
         </div>
       </div>
       {!data ? (
-        <Status error={query.error} retry={query.refetch} />
+        <Status shape="videos" error={query.error} retry={query.refetch} />
       ) : (
         <>
           {videos.length ? (
@@ -134,7 +134,7 @@ export default function ChannelPage() {
   const { id = '' } = useParams();
   const query = explorer.usePublicChannelQuery(id);
   const data = query.currentData?.data;
-  if (!data) return <Status error={query.error} retry={query.refetch} />;
+  if (!data) return <Status shape="channel" error={query.error} retry={query.refetch} />;
   const { channel: c } = data;
   return (
     <>
@@ -143,9 +143,7 @@ export default function ChannelPage() {
         Discover channels
       </Link>
       <section className="xp-box channel">
-        <div className="xp-cover">
-          {c.banner && <img src={c.banner} alt="" referrerPolicy="no-referrer" />}
-        </div>
+        <div className="xp-cover">{c.banner && <CoverImage src={c.banner} eager />}</div>
         <div className="xp-identity">
           <Portrait title={c.snippet.title} url={thumb(c.snippet.thumbnails)} />
           <div>

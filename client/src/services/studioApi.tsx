@@ -1,3 +1,4 @@
+import { Skeleton } from '../explorer/Skeleton';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { channelApi } from './channelApi';
@@ -68,6 +69,8 @@ export function useStudio<T>(url: string) {
     <p role="alert">{failure}</p>
   ) : error ? (
     <p role="alert">{getApiErrorDetails(error, 'Please try again.').message}</p>
+  ) : read.isLoading ? (
+    <Skeleton count={1} />
   ) : (
     <p role="status">
       {job ? (task?.status === 'running' ? 'Writing…' : 'Queued…') : busy ? 'Working…' : notice}

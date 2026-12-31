@@ -1,3 +1,4 @@
+import { Skeleton } from './Skeleton';
 import { useEffect, useRef } from 'react';
 
 export function unique<T extends { id: string }>(items: T[]) {
@@ -48,6 +49,12 @@ export function LoadMore({ label, count, load, busy, failed }: Props) {
   }, [busy, failed, count]);
   return (
     <div aria-live="polite">
+      {busy && !failed && (
+        <Skeleton
+          shape={label === 'videos' ? 'videos' : label === 'channels' ? 'channels' : 'rows'}
+          count={label === 'videos' || label === 'channels' ? 3 : 1}
+        />
+      )}
       {failed && <p role="alert">Could not load more {label}. Your current results are still here.</p>}
       <button
         className="xp-btn xp-more"

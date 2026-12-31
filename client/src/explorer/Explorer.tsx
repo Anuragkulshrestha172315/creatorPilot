@@ -1,3 +1,6 @@
+import { BackToTop } from './BackToTop';
+import { Skeleton } from './Skeleton';
+import { ThemeToggle } from './Theme';
 import { Comparison, CompareButton } from './Compare';
 import { LoadMore, unique } from './LoadMore';
 import { VideoCard } from './ChannelPage';
@@ -46,16 +49,19 @@ export function Explorer() {
               </NavLink>
             )}
           </nav>
-          {user ? (
-            <Link className="xp-btn" to="/profile">
-              <span aria-hidden="true" className="xp-initial">
-                {Array.from(user.name)[0]}
-              </span>{' '}
-              Profile
-            </Link>
-          ) : (
-            <Login />
-          )}
+          <div className="xp-account">
+            <ThemeToggle />
+            {user ? (
+              <Link className="xp-btn" to="/profile">
+                <span aria-hidden="true" className="xp-initial">
+                  {Array.from(user.name)[0]}
+                </span>{' '}
+                Profile
+              </Link>
+            ) : (
+              <Login />
+            )}
+          </div>
         </div>
       </header>
       <Comparison key={user?.id}>
@@ -63,6 +69,7 @@ export function Explorer() {
           <Outlet context={{ ...session, update }} />
         </main>
       </Comparison>
+      <BackToTop />
       <footer className="xp-shell xp-row">
         <span>CreatorPilot · Data from YouTube</span>
         <div>
@@ -240,11 +247,7 @@ export function Discover() {
       {result.error && !result.currentData ? (
         <Status error={result.error} retry={result.refetch} />
       ) : result.isFetching && !result.currentData ? (
-        <div aria-label="Loading results" role="status" className="xp-grid">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div className="xp-placeholder" key={i} />
-          ))}
-        </div>
+        <Skeleton shape={channels ? 'channels' : 'videos'} />
       ) : total ? (
         <div className="xp-grid">
           {channels

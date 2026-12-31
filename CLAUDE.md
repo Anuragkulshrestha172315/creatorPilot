@@ -14,6 +14,12 @@ This file is the maintained project history and current-state reference.
 
 The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
+### Appearance and motion
+
+- The header switch on studio and auth screens changes the shared light and dark palette. The same-origin public/theme.js runs before paint, taking the saved creatorpilot.theme value or initial device preference. Keep it in the Docker build context.
+- Theme.tsx uses a circular View Transition mask originating at the switch. Unsupported browsers and reduced motion use an immediate theme change. Smooth navigation, back to top, skeleton shimmer, and image fades respect reduced motion. Teleprompter timing stays independent.
+- Skeleton.tsx renders placeholders for initial and incremental requests. CoverImage maintains aspect ratio and clears shimmer on image load or error. No API changes.
+
 ### Creator briefs and production kits
 
 - The Scripts page and video follow-up composer share format outlines, target duration, language, tone, audience and call to action. Guest selections survive sign-in. Scripts offers editable sample topics.
@@ -351,6 +357,10 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### Appearance and loading states
+
+Added dark mode, a ripple transition, smooth scrolling, animated skeletons and thumbnail fades. Verified 79 tests, type checks, both builds, a local production container smoke test including the theme asset, and Chrome fixtures covering widths 320–1280, device preference, persistence, keyboard switching, reduced motion, scrolling, paging and slow or failed images.
 
 ### 2026-12-31 · Creator production workflow
 

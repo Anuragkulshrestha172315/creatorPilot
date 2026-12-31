@@ -4,8 +4,8 @@
   overflow-wrap: anywhere;
 }
 .studio article {
-  background: #fffdf7;
-  border: 1px solid #d8d4c9;
+  background: var(--surface);
+  border: 1px solid var(--edge);
   padding: clamp(16px, 3vw, 30px);
   margin: 18px 0;
   border-radius: 12px;
@@ -32,15 +32,15 @@
   margin: 14px 0;
 }
 .studio button {
-  background: #242a25;
+  background: var(--action);
   color: white;
   padding: 9px 16px;
   border-radius: 8px;
   margin: 8px 10px 8px 0;
 }
 .studio button.quiet {
-  color: #343631;
-  background: #edeadf;
+  color: var(--ink);
+  background: var(--soft);
 }
 .studio button:disabled {
   opacity: 0.6;
@@ -55,13 +55,13 @@
   display: block;
   width: 100%;
   padding: 10px;
-  border: 1px solid #d5d6e3;
+  border: 1px solid var(--line);
   border-radius: 6px;
   font-weight: 400;
-  background: white;
+  background: var(--surface);
 }
 .studio [role='alert'] {
-  color: #99331c;
+  color: var(--danger);
 }
 .studio :focus-visible {
   outline: 3px solid var(--purple);

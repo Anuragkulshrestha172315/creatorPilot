@@ -240,7 +240,7 @@ export default function VideoPage() {
   const { id = '' } = useParams();
   const q = explorer.usePublicVideoQuery(id);
   const v = q.currentData?.data;
-  if (!v) return <Status error={q.error} retry={q.refetch} />;
+  if (!v) return <Status shape="video" error={q.error} retry={q.refetch} />;
   const s = v.statistics;
   return (
     <>

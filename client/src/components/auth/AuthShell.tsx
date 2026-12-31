@@ -1,3 +1,4 @@
+import { ThemeToggle } from '../../explorer/Theme';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Brand from '../Brand';
@@ -15,9 +16,12 @@ export default function AuthShell({ eyebrow, title, description, children }: Aut
       <header>
         <div className="xp-shell xp-head">
           <Brand />
-          <Link className="xp-btn" to="/">
-            Explore channels
-          </Link>
+          <div className="xp-account">
+            <ThemeToggle />{' '}
+            <Link className="xp-btn" to="/">
+              Explore channels
+            </Link>
+          </div>
         </div>
       </header>
       <main className="xp-shell">

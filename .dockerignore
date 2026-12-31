@@ -4,6 +4,8 @@
 !client/tsconfig*.json
 !client/*.config.*
 !client/index.html
+!client/public/
+!client/public/theme.js
 !client/src/
 !client/src/**
 !server/
