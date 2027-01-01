@@ -190,7 +190,7 @@ function LibraryView({ userId, all }: { userId: string; all: boolean }) {
               <Link to={audiencePath}>Refresh your channel</Link> to see recent analyses.
             </p>
           )}
-          {drafts.status}
+          {(drafts.busy || drafts.failed) && drafts.status}
           {!drafts.busy && !history.isLoading && !ideas.busy && <Projects items={projects} />}
         </div>
         <aside className="xp-box">

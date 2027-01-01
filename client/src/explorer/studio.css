@@ -274,10 +274,6 @@
   }
 }
 
-.flow-modes {
-  margin-bottom: 24px;
-}
-.flow-modes button,
 .flow-private {
   display: flex;
   align-items: center;
@@ -294,10 +290,10 @@
   margin-bottom: 18px;
 }
 @media (max-width: 540px) {
-  .xp :is(.flow-modes, .flow-method) {
+  .xp .flow-method {
     width: 100%;
   }
-  .xp :is(.flow-modes, .flow-method) button {
+  .xp .flow-method button {
     flex: 1;
     font-size: 13px;
     padding: 9px 3px;
@@ -469,6 +465,10 @@
 }
 .work-row strong {
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.work-home .xp-box {
+  margin-bottom: 0;
 }
 .work-home .xp-row {
   margin-bottom: 6px;

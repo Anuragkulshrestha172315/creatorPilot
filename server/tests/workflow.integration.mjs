@@ -228,8 +228,12 @@ async function test(login) {
     brief: { language: 'English' },
   });
   const externalScript = 'scripts/' + (await waitFor('writing-jobs/' + writing.jobId)).result.scriptId;
+  const workspace = await request('ideas/workspace');
+  assert.equal(workspace.reviews[0].videoId, publicVideo);
+  assert.equal(workspace.saved[0]._id, proposed._id);
   assert.equal((await request(externalScript)).evidence[0].videoId, publicVideo);
   token = (await request('auth/login', 'POST', other)).accessToken;
+  assert.deepEqual(await request('ideas/workspace'), { saved: [], reviews: [] });
   assert.deepEqual(await request(publicPath), []);
   await request(externalScript, 'GET', undefined, 404);
   token = ownerToken;
@@ -248,6 +252,7 @@ async function test(login) {
   const saved = (await request('ideas' + q)).ideas;
   assert.equal(saved.length, 1);
   assert.equal(saved[0].state, 'saved');
+  assert.equal((await request('ideas/workspace')).saved.length, 2);
   assert.equal((await request('ideas?videoId=unrelated01')).ideas.length, 0);
   await request('ideas?videoId=invalid', 'GET', undefined, 400);
   const job = await request('scripts', 'POST', {

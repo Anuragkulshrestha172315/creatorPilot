@@ -12,11 +12,12 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-The working branch is `feature/studio-public-audience`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
+The working branch is `feature/creator-workspace`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
 ### Signed-in Studio
 
-- `/studio` starts with Random videos, a shuffled mix of the regional popular feed. Within each page, show one video per channel before repeats. Shuffle changes the order locally and scrolling loads more. The primary channel remains available at `/studio?source=primary` and through the switcher.
+- Discover owns shuffled video browsing. Signed-in users can select Analyze in Studio on a feed card or video page to open `/studio?watch=<videoId>`.
+- `/studio` opens Recent projects with drafts, connected channel analyses, recent public reviews and saved ideas. From audience opens `/studio?source=primary`. Saved ideas (`?section=ideas&idea=<id>`) opens supporting comments and the existing script brief. My scripts (`?section=scripts`) searches private draft titles.
 
 - From audience supports a primary connected channel and public research without changing the connection. Search by channel name or handle, paste a YouTube channel, watch, Shorts, live or share link, or use the saved channel switcher. My subscriptions reuses the in-memory My YouTube grant. Saved items link back to Studio.
 - `/studio?channel=<channelId>` browses paginated public uploads. `/studio?watch=<videoId>` loads public comments and can analyze one batch of up to 100 at a time. Studio saves evidence-backed ideas per account and video. This path needs no connected channel and never replaces primary imports.
@@ -324,6 +325,8 @@ Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` a
 
 ### Studio ideas and drafts
 
+- Authenticated `GET /api/v1/ideas/workspace` returns the session owner's visible saved ideas plus recent public reviews deduplicated by video from the latest 50 non-dismissed public idea rows. Connected channel history and drafts use their existing account-scoped queries.
+
 - Authenticated `GET /api/v1/explore/channel-options?ids=...` resolves up to 50 channel IDs per batch. Studio passes `{studio:true}` to the existing public video review POST. The worker uses the server-resolved video and channel plus matching comment references to upsert an idea in the review transaction. `GET /api/v1/ideas/public?videoId=...` returns the caller's unexpired, non-dismissed public-video ideas. Save, dismiss and draft actions reuse existing routes.
 
 - Authenticated `POST /api/v1/scripts/manual` validates title (350 characters) and content (20,000 characters), creates a private draft with the session owner and returns scriptId. It uses the existing Script schema and skips AI. Topic generation still uses `POST /api/v1/explore/scripts`.
@@ -402,6 +405,11 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-02 · Personal Studio workspace
+
+- Moved random browsing to Discover and added a direct handoff to Studio. Recent projects brings together saved work and analysis history. Saved ideas reopen in the script brief.
+- Both typechecks and builds, 82 tests, isolated MongoDB integration and mocked worker/browser flows passed. Checked two-account isolation, saved idea to editor, teleprompter, failed jobs and 409 recovery. Checked light and dark layouts at 320, 390, 800 and 1360 px. Live providers unverified.
 
 ### 2027-01-02 · Random videos in Studio
 
