@@ -141,7 +141,7 @@ export default function Studio() {
               userId={userId}
               videoId={videoId}
               refresh={refresh}
-              select={(id) => setParams(id ? { video: id } : {})}
+              select={(id) => setParams(id ? { video: id } : { source: 'primary' })}
             />
           )}
         </AudienceSource>

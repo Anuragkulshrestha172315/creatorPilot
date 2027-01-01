@@ -6,14 +6,14 @@ import { VideoCard } from './ChannelPage';
 import { AnalysisPanel } from './VideoPage';
 import { PeopleList, useSession } from './Owner';
 import { SaveButton, type Account } from './SaveButton';
-import { LoadMore, unique } from './LoadMore';
+import { LoadMore, unique, shuffled } from './LoadMore';
 import { count, Icon, Portrait, Status, thumb } from './UI';
 
 const channelPattern = /^UC[\w-]{22}$/;
 const videoPattern = /^[\w-]{11}$/;
 const uploadsLink = (id: string) => '/studio?channel=' + id;
 export function publicSource(params: URLSearchParams) {
-  return ['watch', 'channel', 'find', 'subscriptions'].some((k) => params.has(k));
+  return !params.has('video') && params.get('source') !== 'primary';
 }
 
 function resolve(input: string): Record<string, string> | null {
@@ -62,13 +62,16 @@ export function AudienceSource({ children, primary }: { children: ReactNode; pri
   const [input, change] = useState('');
   const [invalid, fail] = useState(false);
   const source = publicSource(params);
-  const value = subscriptions
-    ? 'subscriptions'
-    : channel && saved.includes(channel)
-      ? channel
-      : source
-        ? 'public'
-        : 'primary';
+  const random = source && !subscriptions && !channel && !video && !find;
+  const value = random
+    ? 'random'
+    : subscriptions
+      ? 'subscriptions'
+      : channel && saved.includes(channel)
+        ? channel
+        : source
+          ? 'public'
+          : 'primary';
   return (
     <>
       <section className="source-bar" aria-label="Audience source">
@@ -80,11 +83,18 @@ export function AudienceSource({ children, primary }: { children: ReactNode; pri
             fail(false);
             change('');
             select(
-              key === 'primary' ? {} : key === 'subscriptions' ? { subscriptions: '1' } : { channel: key },
+              key === 'random'
+                ? {}
+                : key === 'primary'
+                  ? { source: 'primary' }
+                  : key === 'subscriptions'
+                    ? { subscriptions: '1' }
+                    : { channel: key },
             );
           }}
         >
-          <option value="primary">{primary || 'Connected channel'}</option>
+          <option value="random">Random videos</option>
+          <option value="primary">{primary || 'Connect channel'}</option>
           <option value="subscriptions">My subscriptions</option>
           {value === 'public' && (
             <option value="public" disabled>
@@ -128,13 +138,15 @@ export function AudienceSource({ children, primary }: { children: ReactNode; pri
         </form>
       </section>
       {invalid && <p role="alert">Enter a YouTube video link, channel name or @handle.</p>}
-      {source && (
+      {!random && (
         <Link className="xp-back source-back" to="/studio">
           <Icon name="back" />
-          Back to {primary || 'my channel'}
+          Back to random videos
         </Link>
       )}
-      {!source ? (
+      {random ? (
+        <RandomVideos />
+      ) : !source ? (
         children
       ) : videoPattern.test(video) ? (
         <VideoResearch key={video} id={video} />
@@ -268,6 +280,84 @@ function VideoResearch({ id }: { id: string }) {
         <SaveButton id={id} kind="video" />
       </div>
       <AnalysisPanel key={id} id={id} studio />
+    </>
+  );
+}
+
+// Shuffle each incoming YouTube page independently to keep the visible rows stable.
+// Show one upload from each creator before their second, then third, and so on.
+function RandomVideos() {
+  const feed = explorer.useFeedInfiniteQuery('');
+  const [order, shuffle] = useState(() => shuffled(Array.from({ length: 50 }, (_, i) => i)));
+  const [limit, more] = useState(12);
+  if (!feed.currentData) return <Status shape="videos" error={feed.error} retry={feed.refetch} />;
+  const videos = unique(
+    feed.currentData.pages.flatMap(({ data }) => {
+      const counts = new Map<string, number>();
+      const rounds: (typeof data)[] = [];
+      for (const index of order) {
+        const video = data[index];
+        if (!video) continue;
+        const channel = video.snippet.channelId;
+        const round = counts.get(channel) ?? 0;
+        (rounds[round] ??= []).push(video);
+        counts.set(channel, round + 1);
+      }
+      return rounds.flat();
+    }),
+  );
+  function remix() {
+    const next = shuffled(order);
+    const size = feed.currentData?.pages[0]?.data.length ?? 0;
+    const first = next.findIndex((i) => i < size);
+    if (size > 1 && next[first] === order.find((i) => i < size)) {
+      const other = next.findIndex((i, n) => i < size && n !== first);
+      [next[first], next[other]] = [next[other], next[first]];
+    }
+    shuffle(next);
+    more(12);
+  }
+  return (
+    <>
+      <div className="xp-row">
+        <h2>Random videos</h2>
+        <button className="xp-btn" disabled={videos.length < 2} onClick={remix}>
+          <Icon name="shuffle" />
+          Shuffle
+        </button>
+      </div>
+      <p>Pick a public video to explore its comments and plan a follow-up.</p>
+      {!videos.length ? (
+        <p className="xp-note">
+          No videos available. <button onClick={() => feed.refetch()}>Retry</button>
+        </p>
+      ) : (
+        <div className="xp-grid source-grid">
+          {videos.slice(0, limit).map((v) => (
+            <article key={v.id} className="xp-feed">
+              <VideoCard video={v} to={'/studio?watch=' + v.id} />
+              <div className="xp-meta">
+                <Link className="xp-by" to={uploadsLink(v.snippet.channelId)}>
+                  {v.snippet.channelTitle}
+                </Link>
+                <small>{count(v.statistics.commentCount)} comments</small>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      {(limit < videos.length || feed.hasNextPage || feed.isFetchNextPageError) && (
+        <LoadMore
+          label="videos"
+          count={Math.min(limit, videos.length)}
+          busy={feed.isFetching}
+          failed={feed.isFetchNextPageError}
+          load={() => {
+            if (limit >= videos.length) void feed.fetchNextPage();
+            more(limit + 12);
+          }}
+        />
+      )}
     </>
   );
 }

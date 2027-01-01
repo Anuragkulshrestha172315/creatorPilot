@@ -16,12 +16,14 @@ The working branch is `feature/studio-public-audience`. The user pivoted to a pu
 
 ### Signed-in Studio
 
+- `/studio` starts with Random videos, a shuffled mix of the regional popular feed. Within each page, show one video per channel before repeats. Shuffle changes the order locally and scrolling loads more. The primary channel remains available at `/studio?source=primary` and through the switcher.
+
 - From audience supports a primary connected channel and public research without changing the connection. Search by channel name or handle, paste a YouTube channel, watch, Shorts, live or share link, or use the saved channel switcher. My subscriptions reuses the in-memory My YouTube grant. Saved items link back to Studio.
 - `/studio?channel=<channelId>` browses paginated public uploads. `/studio?watch=<videoId>` loads public comments and can analyze one batch of up to 100 at a time. Studio saves evidence-backed ideas per account and video. This path needs no connected channel and never replaces primary imports.
 
 - `/studio?section=topic` offers Generate with AI and Write my own without a connected channel. Both open the saved draft in the existing editor. My scripts shares the signed-in account's searchable Scripts library.
 
-- Open `/studio` in the explorer navigation. Connect one public YouTube channel by handle or link, then search or sort up to 50 recent uploads. The separate My YouTube permission grant is optional for this flow.
+- Select the primary channel option in Studio. Connect one public YouTube channel by handle or link, then search or sort up to 50 recent uploads. The separate My YouTube permission grant is optional for this flow.
 - `/studio?video=<id>` loads the selected upload, comment import and analysis status. Studio polls active jobs, shows supporting excerpts, and offers refresh or re-import for expired data. Analysis needs five distinct usable comments. Generated ideas are ranked from that video's insights.
 - Save an idea to use a brief with account defaults or customize it. Generation opens the existing editor at `/scripts/:id`. The Teleprompter button reads the current editor text. Return to the same upload to see saved ideas and open existing drafts.
 - Discover and uploads use frameless 4/2/1 video grids with a single violet accent on neutral light and dark surfaces.
@@ -400,6 +402,10 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-02 · Random videos in Studio
+
+Verified random default, four distinct creators in the first four slots, Shuffle, opening audience analysis and switching back to connected uploads with a mixed-channel Chrome fixture at desktop and mobile widths in both themes. Both builds, typechecks, 82 tests and isolated integrations passed.
 
 ### 2027-01-02 · Studio public audience research
 

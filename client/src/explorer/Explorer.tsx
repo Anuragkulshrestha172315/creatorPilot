@@ -7,7 +7,7 @@ import { BackToTop } from './BackToTop';
 import { Skeleton } from './Skeleton';
 import { ThemeToggle } from './Theme';
 import { Comparison, CompareButton } from './Compare';
-import { LoadMore, unique } from './LoadMore';
+import { LoadMore, unique, shuffled } from './LoadMore';
 import { VideoCard } from './ChannelPage';
 import Brand from '../components/Brand';
 import { useEffect, useState } from 'react';
@@ -89,14 +89,6 @@ export function Explorer() {
       </footer>
     </div>
   );
-}
-function shuffled<T>(list: T[]) {
-  const copy = [...list];
-  for (let n = copy.length - 1; n > 0; n--) {
-    const idx = Math.floor(Math.random() * (n + 1));
-    [copy[n], copy[idx]] = [copy[idx], copy[n]];
-  }
-  return copy;
 }
 export function Discover() {
   const scrollTo = useScrollTo();

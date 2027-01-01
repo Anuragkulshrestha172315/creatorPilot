@@ -1,6 +1,15 @@
 import { Skeleton } from './Skeleton';
 import { useEffect, useRef } from 'react';
 
+export function shuffled<T>(list: T[]) {
+  const copy = [...list];
+  for (let n = copy.length - 1; n > 0; n--) {
+    const idx = Math.floor(Math.random() * (n + 1));
+    [copy[n], copy[idx]] = [copy[idx], copy[n]];
+  }
+  return copy;
+}
+
 export function unique<T extends { id: string }>(items: T[]) {
   const seen = new Set<string>();
   return items.filter((item) => {
