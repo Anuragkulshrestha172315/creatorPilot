@@ -137,6 +137,30 @@ export async function ideas(userId: string, generate: boolean, videoId?: string)
       .lean(),
   };
 }
+// Saved ideas and public reviews remain accessible without a primary channel.
+export async function workspace(userId: string) {
+  const filter = { userId, ...visible() };
+  const [saved, publicReviews] = await Promise.all([
+    Idea.find({ ...filter, state: 'saved' }, 'title need count evidence updatedAt')
+      .sort({ updatedAt: -1 })
+      .lean(),
+    Idea.find(
+      { ...filter, 'evidence.0.type': 'public-video', state: { $ne: 'dismissed' } },
+      { evidence: { $slice: 1 }, updatedAt: 1 },
+    )
+      .sort({ updatedAt: -1 })
+      .limit(50)
+      .lean(),
+  ]);
+  const seen = new Set<string>();
+  const reviews = publicReviews.flatMap((row) => {
+    const source = row.evidence[0];
+    if (!source || seen.has(source.videoId)) return [];
+    seen.add(source.videoId);
+    return [{ videoId: source.videoId, title: source.text, updatedAt: row.updatedAt }];
+  });
+  return { saved, reviews };
+}
 export const publicIdeas = (userId: string, videoId: string) =>
   Idea.find({
     userId,

@@ -149,6 +149,12 @@ export function Discover() {
           </Link>
           <CompareButton video={v} />
         </div>
+        {signedIn && (
+          <Link className="discover-analyze" to={'/studio?watch=' + v.id}>
+            <Icon name="graph" />
+            Analyze in Studio
+          </Link>
+        )}
       </article>
     ));
   const signedIn = useAppSelector((s) => !!s.auth.user);

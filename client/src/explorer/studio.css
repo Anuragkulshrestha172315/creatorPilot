@@ -381,3 +381,135 @@
     flex-wrap: wrap;
   }
 }
+.workspace-tabs {
+  display: flex;
+  gap: 26px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 28px;
+}
+.workspace-tabs a {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dim);
+  padding: 10px 0 13px;
+  border-bottom: 2px solid transparent;
+}
+.workspace-tabs a:hover,
+.workspace-tabs a[aria-current] {
+  color: var(--purple);
+  border-color: currentColor;
+}
+.work-start,
+.work-home {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 26px;
+}
+.work-home {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+}
+.work-start a,
+.work-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 18px 0;
+}
+.work-start a {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 22px;
+}
+.work-start a:hover {
+  border-color: var(--purple);
+}
+.work-start a > svg:first-child,
+.work-symbol {
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  border-radius: 11px;
+  width: 42px;
+  height: 42px;
+  color: var(--purple);
+  flex: none;
+}
+.work-start a > svg:first-child {
+  padding: 10px;
+}
+.work-start strong {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.work-start small,
+.work-row small {
+  display: block;
+  font-size: 13px;
+  margin-top: 3px;
+}
+.work-start svg:last-child,
+.work-row > svg {
+  flex: none;
+  margin-left: auto;
+  color: var(--purple);
+}
+.work-row:hover strong,
+.work-start a:hover strong {
+  color: var(--purple);
+}
+.work-row {
+  border-bottom: 1px solid var(--edge);
+}
+.work-row:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.work-row strong {
+  font-weight: 600;
+}
+.work-home .xp-row {
+  margin-bottom: 6px;
+}
+.work-home .xp-row .xp-back {
+  margin: 0;
+}
+.work-home h2 {
+  font-size: 20px;
+}
+@media (max-width: 850px) {
+  .work-home {
+    grid-template-columns: 1fr;
+  }
+  .workspace-tabs {
+    gap: 12px 20px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 640px) {
+  .workspace-tabs {
+    gap: 0 15px;
+    margin-bottom: 18px;
+  }
+  .workspace-tabs a {
+    padding: 7px 0;
+    font-size: 13px;
+  }
+  .work-start {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .work-start a {
+    padding: 14px;
+    gap: 12px;
+  }
+  .work-start strong {
+    font-size: 16px;
+  }
+  .work-row {
+    gap: 10px;
+  }
+}

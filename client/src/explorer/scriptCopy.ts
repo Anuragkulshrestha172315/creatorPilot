@@ -6,6 +6,7 @@ export const phrases: Record<string, [string, string]> = {
   ],
   'No matching drafts.': ['कोई ड्राफ़्ट नहीं मिला।', 'Koi draft nahi mila.'],
   'From audience': ['दर्शकों से', 'Audience se'],
+  'Saved ideas': ['सहेजे गए विचार', 'Saved ideas'],
   'From topic': ['विषय से', 'Topic se'],
   'Start with a topic. Your scripts are private to your account.': [
     'विषय लिखें। आपकी स्क्रिप्ट सिर्फ़ आपके खाते में दिखेंगी।',

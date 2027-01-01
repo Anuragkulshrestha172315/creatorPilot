@@ -107,7 +107,7 @@ export function AudienceIdeas({
     </Stage>
   );
 }
-function Draft({ idea }: { idea: AudienceIdea }) {
+export function Draft({ idea }: { idea: Pick<AudienceIdea, '_id'> }) {
   const [brief, change] = useBrief(defaultBrief);
   const [length, setLength] = useDuration('medium');
   const { busy, act, status, output } = useStudio<never>('');

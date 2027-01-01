@@ -266,6 +266,7 @@ export function AnalysisPanel({ id, studio = false }: { id: string; studio?: boo
 }
 export default function VideoPage() {
   const { id = '' } = useParams();
+  const signedIn = useAppSelector((s) => !!s.auth.user);
   const q = explorer.usePublicVideoQuery(id);
   const v = q.currentData?.data;
   if (!v) return <Status shape="video" error={q.error} retry={q.refetch} />;
@@ -286,6 +287,12 @@ export default function VideoPage() {
         />
         <div className="xp-box">
           <h2>{v.snippet.title}</h2>
+          {signedIn && (
+            <Link className="discover-analyze" to={'/studio?watch=' + v.id}>
+              <Icon name="graph" />
+              Analyze in Studio
+            </Link>
+          )}
           <div className="xp-tools">
             <CompareButton video={v} />
             <SaveButton id={id} kind="video" />

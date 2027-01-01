@@ -1,3 +1,4 @@
+import { Workspace } from './Workspace';
 import { AudienceSource, publicSource } from './PublicAudience';
 import Writing from './Writing';
 import { useCopy, LanguagePicker } from './ScriptLanguage';
@@ -17,12 +18,20 @@ export default function Studio() {
   const [params, setParams] = useSearchParams();
   const videoId = params.get('video') || '';
   const external = publicSource(params);
-  const topic = params.get('section') === 'topic';
+  const section = params.get('section');
+  const activeSection =
+    section === 'topic' || section === 'ideas' || section === 'scripts'
+      ? section
+      : external || videoId || params.get('source') === 'primary'
+        ? 'audience'
+        : 'recent';
+  const topic = activeSection === 'topic';
+  const audience = activeSection === 'audience';
   const { t } = useCopy();
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [params]);
-  const query = api.useGetChannelQuery(userId, { skip: topic });
+  const query = api.useGetChannelQuery(userId, { skip: !audience });
   const channel = query.currentData?.data;
   const [url, setUrl] = useState('');
   const [connect, link] = api.useConnectChannelMutation();
@@ -41,7 +50,13 @@ export default function Studio() {
           <p>
             {topic
               ? t('Start with a topic. Your scripts are private to your account.')
-              : 'Turn audience questions into your next video.'}
+              : audience
+                ? 'Turn audience questions into your next video.'
+                : activeSection === 'ideas'
+                  ? 'Choose a saved idea to start a script.'
+                  : activeSection === 'scripts'
+                    ? 'Open a private draft to edit or rehearse.'
+                    : 'Pick up a project or start a new script.'}
           </p>
         </div>
         {topic ? (
@@ -59,36 +74,25 @@ export default function Studio() {
           )
         )}
       </div>
-      <div className="xp-tabs flow-modes" role="group" aria-label="Studio sections">
-        <button
-          type="button"
-          aria-pressed={!topic}
-          onClick={() =>
-            setParams((prev) => {
-              prev.delete('section');
-              return prev;
-            })
-          }
-        >
-          <Icon name="channel" />
-          {t('From audience')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={topic}
-          onClick={() =>
-            setParams((prev) => {
-              prev.set('section', 'topic');
-              return prev;
-            })
-          }
-        >
-          <Icon name="script" />
-          {t('From topic')}
-        </button>
+      <div className="workspace-tabs" role="group" aria-label="Studio sections">
+        {(
+          [
+            ['recent', 'Recent projects', '/studio'],
+            ['audience', t('From audience'), '/studio?source=primary'],
+            ['topic', t('From topic'), '/studio?section=topic'],
+            ['ideas', t('Saved ideas'), '/studio?section=ideas'],
+            ['scripts', t('My scripts'), '/studio?section=scripts'],
+          ] as const
+        ).map(([key, label, url]) => (
+          <Link key={key} aria-current={activeSection === key ? 'page' : undefined} to={url}>
+            {label}
+          </Link>
+        ))}
       </div>
-      {topic ? (
+      {activeSection === 'topic' ? (
         <Writing topicStudio />
+      ) : activeSection !== 'audience' ? (
+        <Workspace key={activeSection} section={activeSection} userId={userId} />
       ) : (
         <AudienceSource primary={active?.snippet.title}>
           <Problem error={update.error} />
