@@ -60,6 +60,7 @@ export const createWritingController = ({ dao, enqueue }: { dao: typeof studio; 
       throw new AppError(400, 'Paste text or select up to five videos.');
     return enqueue(u, 'style', { videoIds, text });
   }, 202),
+  manual: endpoint((u, b) => dao.createManualScript(u, field(b.title, 350), field(b.content, 20000)), 201),
   scripts: endpoint((u) => dao.scripts(u)),
   script: endpoint((u, _, r) => dao.script(u, id(r.params.id))),
   remove: endpoint((u, _, r) => dao.removeScript(u, id(r.params.id))),

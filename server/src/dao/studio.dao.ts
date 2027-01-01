@@ -156,6 +156,19 @@ export const saveStyle = async (userId: string, values: Record<string, string>) 
     { upsert: true, returnDocument: 'after' },
   );
 export const removeStyle = async (userId: string) => Style.deleteOne({ userId });
+export async function createManualScript(userId: string, title: string, content: string) {
+  const _id = new mongoose.Types.ObjectId();
+  await Script.create({
+    _id,
+    userId,
+    title,
+    content,
+    evidence: [],
+    expiresAt: manualExpiry,
+    sourceHash: 'manual:' + _id,
+  });
+  return { scriptId: _id };
+}
 export const scripts = (userId: string) =>
   Script.find({ userId, ...visible() }, 'title updatedAt ideaId duration')
     .sort({ updatedAt: -1 })

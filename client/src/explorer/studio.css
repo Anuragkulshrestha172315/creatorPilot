@@ -273,3 +273,34 @@
     column-gap: 0;
   }
 }
+
+.flow-modes {
+  margin-bottom: 24px;
+}
+.flow-modes button,
+.flow-private {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.flow-private {
+  font-size: 13px;
+}
+.flow-private svg {
+  color: var(--purple);
+  flex: none;
+}
+.flow-method {
+  margin-bottom: 18px;
+}
+@media (max-width: 540px) {
+  .xp :is(.flow-modes, .flow-method) {
+    width: 100%;
+  }
+  .xp :is(.flow-modes, .flow-method) button {
+    flex: 1;
+    font-size: 13px;
+    padding: 9px 3px;
+    justify-content: center;
+  }
+}

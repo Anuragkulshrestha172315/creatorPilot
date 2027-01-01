@@ -142,6 +142,41 @@ async function test(login) {
     throw Error('Timed out ' + path);
   }
   token = (await request('auth/login', 'POST', login)).accessToken;
+  const ownerToken = token;
+  const other = { email: 'another@creator.example', password: randomUUID() + 'Aa1' };
+  const otherUser = await mongoose.models.User.create({
+    ...other,
+    name: 'Another creator',
+    emailVerified: true,
+  });
+  const title = 'My first video';
+  await request('scripts/manual', 'POST', { title, content: '   ' }, 400);
+  const manual = await request(
+    'scripts/manual',
+    'POST',
+    { title, content: 'Private first take', userId: otherUser.id },
+    201,
+  );
+  const manualPath = 'scripts/' + manual.scriptId;
+  await request(manualPath, 'PATCH', { content: 'Private second take' });
+  const generated = await request('explore/scripts', 'POST', { topic: title, length: 'medium' });
+  const taskPath = 'writing-jobs/' + generated.jobId;
+  const aiPath = 'scripts/' + (await waitFor(taskPath)).result.scriptId;
+  assert.equal((await request('scripts')).length, 2);
+  token = (await request('auth/login', 'POST', other)).accessToken;
+  assert.deepEqual(await request('scripts'), []);
+  await request(taskPath, 'GET', undefined, 404);
+  for (const path of [manualPath, aiPath]) {
+    await request(path, 'GET', undefined, 404);
+    await request(path + '/revisions', 'GET', undefined, 404);
+    await request(path, 'PATCH', { content: 'Not my script' }, 404);
+    await request(path, 'DELETE', undefined, 404);
+  }
+  token = ownerToken;
+  assert.equal((await request(manualPath)).content, 'Private second take');
+  assert.equal((await request(manualPath + '/revisions')).length, 1);
+  assert.ok((await request(aiPath)).content);
+  console.log('Two-account topic draft isolation passed');
   assert.equal((await request('channel')).connected, false);
   await request('channel', 'POST', { url: 'https://youtube.com/@framestudies' });
   const videoId = (await request('channel/videos')).videos[0].id;

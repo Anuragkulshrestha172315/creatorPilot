@@ -21,6 +21,7 @@ studioRouter.use(['/style-profile', '/scripts', '/writing-jobs'], authenticate, 
 studioRouter.route('/style-profile').get(w.profile).put(w.saveStyle).delete(w.removeStyle);
 studioRouter.post('/style-profile/generate', expensive, w.style);
 studioRouter.route('/scripts').get(w.scripts).post(expensive, w.draft);
+studioRouter.post('/scripts/manual', createUserRateLimiter(60), w.manual);
 studioRouter.route('/scripts/:id').get(w.script).patch(w.edit).delete(w.remove);
 studioRouter.get('/writing-jobs/:id', w.task);
 const research = createResearchController({ dao, enqueue });

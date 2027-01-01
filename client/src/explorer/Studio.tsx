@@ -1,3 +1,5 @@
+import Writing from './Writing';
+import { useCopy, LanguagePicker } from './ScriptLanguage';
 import { useEffect, useState, useLayoutEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { channelApi as api, type ChannelSortBy } from '../services/channelApi';
@@ -13,10 +15,12 @@ export default function Studio() {
   const userId = useAppSelector((s) => s.auth.user!.id);
   const [params, setParams] = useSearchParams();
   const videoId = params.get('video') || '';
+  const topic = params.get('section') === 'topic';
+  const { t } = useCopy();
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [videoId]);
-  const query = api.useGetChannelQuery(userId);
+  }, [videoId, topic]);
+  const query = api.useGetChannelQuery(userId, { skip: topic });
   const channel = query.currentData?.data;
   const [url, setUrl] = useState('');
   const [connect, link] = api.useConnectChannelMutation();
@@ -32,67 +36,102 @@ export default function Studio() {
       <div className="xp-intro">
         <div>
           <h1>Studio</h1>
-          <p>Turn audience questions into your next video.</p>
+          <p>
+            {topic
+              ? t('Start with a topic. Your scripts are private to your account.')
+              : 'Turn audience questions into your next video.'}
+          </p>
         </div>
-        {active && (
-          <div className="flow-identity">
-            <strong>{active.snippet.title}</strong>
-            <span>Synced {date(channel.fetchedAt || '')}</span>
-            <button className="xp-btn" disabled={update.isLoading} onClick={refresh}>
-              Refresh
-            </button>
-          </div>
+        {topic ? (
+          <LanguagePicker />
+        ) : (
+          active && (
+            <div className="flow-identity">
+              <strong>{active.snippet.title}</strong>
+              <span>Synced {date(channel.fetchedAt || '')}</span>
+              <button className="xp-btn" disabled={update.isLoading} onClick={refresh}>
+                Refresh
+              </button>
+            </div>
+          )
         )}
       </div>
-      <Problem error={update.error} />
-      {query.isError ? (
-        <Status error={query.error} retry={query.refetch} />
-      ) : !channel || update.isLoading ? (
-        <Skeleton />
-      ) : channel.stale ? (
-        <Expired refresh={refresh} />
-      ) : !channel.connected ? (
-        <Stage step={0}>
-          <form
-            className="flow-start"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const input = url.trim();
-              void connect({ userId, url: input.startsWith('@') ? 'https://youtube.com/' + input : input });
-            }}
-          >
-            <div className="flow-symbol">
-              <Icon name="channel" />
-            </div>
-            <h2>Connect a YouTube channel</h2>
-            <p>
-              Start with up to 50 recent uploads. Studio reads public videos and comments and never posts to
-              YouTube.
-            </p>
-            <label htmlFor="channel-link">Channel link or handle</label>
-            <input
-              className="xp-input"
-              id="channel-link"
-              placeholder="@yourchannel"
-              required
-              value={url}
-              maxLength={2048}
-              onChange={(e) => setUrl(e.target.value)}
-            />
-            <Problem error={link.error} />
-            <button className="xp-btn primary" disabled={link.isLoading || !url.trim()}>
-              {link.isLoading ? 'Connecting…' : 'Connect channel'}
-              <Icon name="arrow" />
-            </button>
-          </form>
-        </Stage>
+      <div className="xp-tabs flow-modes" role="group" aria-label="Studio sections">
+        <button
+          type="button"
+          aria-pressed={!topic}
+          onClick={() => setParams(videoId ? { video: videoId } : {})}
+        >
+          <Icon name="channel" />
+          {t('From audience')}
+        </button>
+        <button
+          type="button"
+          aria-pressed={topic}
+          onClick={() => setParams({ section: 'topic', ...(videoId ? { video: videoId } : {}) })}
+        >
+          <Icon name="script" />
+          {t('From topic')}
+        </button>
+      </div>
+      {topic ? (
+        <Writing topicStudio />
       ) : (
-        <Uploads
-          userId={userId}
-          videoId={videoId}
-          refresh={refresh}
-          select={(id) => setParams(id ? { video: id } : {})}
-        />
+        <>
+          <Problem error={update.error} />
+          {query.isError ? (
+            <Status error={query.error} retry={query.refetch} />
+          ) : !channel || update.isLoading ? (
+            <Skeleton />
+          ) : channel.stale ? (
+            <Expired refresh={refresh} />
+          ) : !channel.connected ? (
+            <Stage step={0}>
+              <form
+                className="flow-start"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const input = url.trim();
+                  void connect({
+                    userId,
+                    url: input.startsWith('@') ? 'https://youtube.com/' + input : input,
+                  });
+                }}
+              >
+                <div className="flow-symbol">
+                  <Icon name="channel" />
+                </div>
+                <h2>Connect a YouTube channel</h2>
+                <p>
+                  Start with up to 50 recent uploads. Studio reads public videos and comments and never posts
+                  to YouTube.
+                </p>
+                <label htmlFor="channel-link">Channel link or handle</label>
+                <input
+                  className="xp-input"
+                  id="channel-link"
+                  placeholder="@yourchannel"
+                  required
+                  value={url}
+                  maxLength={2048}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+                <Problem error={link.error} />
+                <button className="xp-btn primary" disabled={link.isLoading || !url.trim()}>
+                  {link.isLoading ? 'Connecting…' : 'Connect channel'}
+                  <Icon name="arrow" />
+                </button>
+              </form>
+            </Stage>
+          ) : (
+            <Uploads
+              userId={userId}
+              videoId={videoId}
+              refresh={refresh}
+              select={(id) => setParams(id ? { video: id } : {})}
+            />
+          )}
+        </>
       )}
     </div>
   );

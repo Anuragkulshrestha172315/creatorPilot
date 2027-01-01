@@ -12,9 +12,11 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-The working branch is `feature/creator-workflow`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
+The working branch is `feature/private-topic-studio`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
 ### Signed-in Studio
+
+- `/studio?section=topic` offers Generate with AI and Write my own without a connected channel. Both open the saved draft in the existing editor. My scripts shares the signed-in account's searchable Scripts library.
 
 - Open `/studio` in the explorer navigation. Connect one public YouTube channel by handle or link, then search or sort up to 50 recent uploads. The separate My YouTube permission grant is optional for this flow.
 - `/studio?video=<id>` loads the selected upload, comment import and analysis status. Studio polls active jobs, shows supporting excerpts, and offers refresh or re-import for expired data. Analysis needs five distinct usable comments. Generated ideas are ranked from that video's insights.
@@ -317,6 +319,8 @@ Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` a
 
 ### Studio ideas and drafts
 
+- Authenticated `POST /api/v1/scripts/manual` validates title (350 characters) and content (20,000 characters), creates a private draft with the session owner and returns scriptId. It uses the existing Script schema and skips AI. Topic generation still uses `POST /api/v1/explore/scripts`.
+
 - `GET /api/v1/ideas` and `POST /api/v1/ideas/generate` optionally accept `?videoId=<11-character ID>`. Scoped requests rank before limiting within that upload, keep a separate source hash, filter saved evidence by video and return a generated flag even after dismissals. Requests without the parameter retain channel-wide behavior.
 - `PATCH /api/v1/ideas/:id` accepts saved or dismissed state. `POST /api/v1/scripts` takes a saved ideaId, length, optional regenerate and optional brief. Supplying the brief requests the production kit and narration with the idea's evidence. Existing callers without a brief retain their original output format.
 - Local Google sign-in uses GOOGLE_SIGN_IN_CLIENT_ID or GOOGLE_CLIENT_ID. Public uploads use YOUTUBE_API_KEY. Analysis and writing use GEMINI_API_KEY and optional GEMINI_MODEL. See README.md for the local Compose command.
@@ -391,6 +395,10 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-02 · Private topic scripts
+
+Added From topic alongside From audience with English, Hindi and Hinglish controls. Both builds and typechecks, 82 tests and isolated integrations passed. Two-account API checks verified ownership, library isolation and denial of cross-account reads, revisions, edits, deletion and job access. Chrome verified manual and mocked AI saves, reopening, responsive layouts in both themes and the existing audience workflow. No live AI calls.
 
 ### 2027-01-02 · Fix server test CI environment
 
