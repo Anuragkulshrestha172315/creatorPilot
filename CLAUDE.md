@@ -392,6 +392,10 @@ From the project root, local containers start with `docker compose up --build` o
 
 ## Studio implementation history
 
+### 2027-01-02 · Fix server test CI environment
+
+The server CI job sets `NODE_ENV=test` and a placeholder MongoDB URI for database-free tests. Redis-backed tests continue using the job service. Verified typecheck, build and 82 tests.
+
 ### 2027-01-01 · Creator workflow
 
 Adapted the backup branch's typed channel queries, upload selection, analyzed video lookup and idea actions inside Explorer. Handled blank YouTube descriptions before required-field validation. No database schema or authentication changes.
