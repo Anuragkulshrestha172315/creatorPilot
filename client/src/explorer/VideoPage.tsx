@@ -1,3 +1,4 @@
+import { PublicIdeas } from './AudienceIdeas';
 import { useCopy, LanguagePicker } from './ScriptLanguage';
 import { LoadMore, unique } from './LoadMore';
 import { useState, type ReactNode } from 'react';
@@ -13,11 +14,13 @@ import { Composer } from './Writing';
 
 type Picked = { id: string; page: string; text: string };
 function Audience({
+  studio,
   batches,
   tokens,
   id,
   children,
 }: {
+  studio: boolean;
   batches: Analysis[];
   tokens: string[];
   id: string;
@@ -86,7 +89,13 @@ function Audience({
             <button
               className="xp-btn"
               disabled={busy}
-              onClick={() => act('explore/videos/' + id + '/review?page=' + encodeURIComponent(page))}
+              onClick={() =>
+                act(
+                  'explore/videos/' + id + '/review?page=' + encodeURIComponent(page),
+                  'POST',
+                  studio ? { studio: true } : undefined,
+                )
+              }
             >
               <Icon name="script" />
               Analyze with AI
@@ -94,17 +103,17 @@ function Audience({
           </div>
           <p>Uses the title, description and one batch of up to 100 comments. Video footage is excluded.</p>
           {status}
-          {output.need && (
+          {(!studio || !output.ids) && output.need && (
             <p>
               <strong>Viewer needs</strong> · {output.need}
             </p>
           )}
-          {output.questions && (
+          {!studio && output.questions && (
             <p>
               <strong>Questions</strong> · {output.questions}
             </p>
           )}
-          {output.angle && (
+          {!studio && output.angle && (
             <p>
               <strong>Next video</strong> · {output.angle}
             </p>
@@ -131,6 +140,7 @@ function Audience({
           )}
         </section>
       )}
+      {studio && <PublicIdeas videoId={id} />}
       <div className="xp-columns">
         <div className="xp-box">
           <h3>{analysis.requests.length} possible viewer requests</h3>
@@ -220,13 +230,26 @@ function Audience({
     </>
   );
 }
-function AnalysisPanel({ id }: { id: string }) {
+export function AnalysisPanel({ id, studio = false }: { id: string; studio?: boolean }) {
   const query = explorer.usePublicCommentsInfiniteQuery(id);
   const data = query.currentData;
-  if (!data) return <Status error={query.error} retry={query.refetch} />;
+  if (!data)
+    return (
+      <>
+        <Status error={query.error} retry={query.refetch} />
+        {studio && query.error && <PublicIdeas videoId={id} />}
+      </>
+    );
   const batches = data.pages.map((p) => p.data);
+  if (studio && !query.hasNextPage && !batches.some((b) => b.comments.length))
+    return (
+      <>
+        <p className="xp-note">No public comments available. Choose another video.</p>
+        <PublicIdeas videoId={id} />
+      </>
+    );
   return (
-    <Audience id={id} batches={batches} tokens={data.pageParams}>
+    <Audience key={id} studio={studio} id={id} batches={batches} tokens={data.pageParams}>
       {(count) =>
         (query.hasNextPage || query.isFetchNextPageError) && (
           <LoadMore

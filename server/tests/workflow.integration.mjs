@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 import mongoose from 'mongoose';
 const http = globalThis.fetch;
 const channelId = 'UC' + 'a'.repeat(22);
+const externalId = 'UC' + 'b'.repeat(22);
+const publicVideo = 'publicfilm1';
 const publishedAt = '2026-10-01T00:00:00Z';
 const titles = [
   'How to light a small room with one lamp',
@@ -38,48 +40,70 @@ const comments = [
   'Can I use a sheet for diffusion?',
 ];
 async function provider(url, options) {
-  const { pathname, hostname } = new URL(url);
+  const { pathname, hostname, searchParams } = new URL(url);
   if (hostname === 'generativelanguage.googleapis.com') {
     const body = JSON.parse(options.body);
     const data = JSON.parse(body.contents[0].parts[0].text);
-    const response = data.comments
+    const response = body.generationConfig.responseJsonSchema.required.includes('ids')
       ? {
-          items: ['Where should the lamp go?', 'How can I soften the light?'].map((title, i) => ({
-            kind: 'question',
-            title,
-            summary: i ? 'Viewers want a simple diffuser.' : 'Viewers ask about distance and angle.',
-            supportingCommentIds: data.comments.slice(i * 3, i * 3 + 3).map((c) => c.id),
-            answeredInTranscript: false,
-            inference: false,
-          })),
+          need: 'Camera positions',
+          questions: 'How close to the lamp?',
+          angle: 'Light a room on a budget',
+          ids: '0,2',
         }
-      : {
-          title: 'One lamp, three angles',
-          hook: 'Start with a lamp and a blank wall.',
-          sections: 'Move the lamp to your left. Watch the shadows change. '.repeat(9),
-          closing: 'Which angle do you prefer?',
-          outline: 'Compare three angles',
-          alternateHook: 'Look at this shadow.',
-          titles: 'Three quick setups',
-          thumbnail: 'Before and after',
-          shots: 'Wide shot of the room',
-          description: 'A lighting demonstration',
-          pinnedComment: 'What should we try next?',
-        };
+      : data.comments
+        ? {
+            items: ['Where should the lamp go?', 'How can I soften the light?'].map((title, i) => ({
+              kind: 'question',
+              title,
+              summary: i ? 'Viewers want a simple diffuser.' : 'Viewers ask about distance and angle.',
+              supportingCommentIds: data.comments.slice(i * 3, i * 3 + 3).map((c) => c.id),
+              answeredInTranscript: false,
+              inference: false,
+            })),
+          }
+        : {
+            title: 'One lamp, three angles',
+            hook: 'Start with a lamp and a blank wall.',
+            sections: 'Move the lamp to your left. Watch the shadows change. '.repeat(9),
+            closing: 'Which angle do you prefer?',
+            outline: 'Compare three angles',
+            alternateHook: 'Look at this shadow.',
+            titles: 'Three quick setups',
+            thumbnail: 'Before and after',
+            shots: 'Wide shot of the room',
+            description: 'A lighting demonstration',
+            pinnedComment: 'What should we try next?',
+          };
     return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(response) }] } }] });
   }
   if (hostname !== 'www.googleapis.com') throw Error('Unexpected provider');
+  const external = searchParams.get('id') === externalId || searchParams.get('forHandle')?.includes('second');
+  const publicClip = {
+    ...videos[0],
+    id: publicVideo,
+    snippet: {
+      ...videos[0].snippet,
+      title: 'External lighting tips',
+      channelId: externalId,
+      channelTitle: 'Second Studio',
+    },
+  };
   const routes = {
+    search: [{ snippet: { channelId: externalId }, id: { videoId: publicVideo } }],
     channels: [
       {
-        id: channelId,
-        snippet: { title: 'Frame Studies', publishedAt },
+        id: external ? externalId : channelId,
+        snippet: { title: external ? 'Second Studio' : 'Frame Studies', publishedAt },
         statistics: { videoCount: '8' },
-        contentDetails: { relatedPlaylists: { uploads: 'UU' + 'a'.repeat(22) } },
+        contentDetails: { relatedPlaylists: { uploads: external ? 'secondary' : 'UU' + 'a'.repeat(22) } },
       },
     ],
-    playlistItems: videos.map((v) => ({ snippet: { resourceId: { videoId: v.id } } })),
-    videos,
+    playlistItems:
+      searchParams.get('playlistId') === 'secondary'
+        ? [{ contentDetails: { videoId: publicVideo } }]
+        : videos.map((v) => ({ snippet: { resourceId: { videoId: v.id } } })),
+    videos: searchParams.get('id') === publicVideo ? [publicClip] : videos,
     commentThreads: comments.map((textOriginal, i) => ({
       snippet: { topLevelComment: { id: 'response' + i, snippet: { textOriginal, publishedAt } } },
     })),
@@ -180,6 +204,38 @@ async function test(login) {
   assert.equal((await request('channel')).connected, false);
   await request('channel', 'POST', { url: 'https://youtube.com/@framestudies' });
   const videoId = (await request('channel/videos')).videos[0].id;
+  const found = await request('explore/channels?q=%40second');
+  assert.equal(found[0].id, externalId);
+  const uploads = await request('explore/channels/' + externalId + '/videos');
+  assert.equal(uploads.videos[0].id, publicVideo);
+  await request('account/saved', 'PATCH', { id: externalId, save: true });
+  assert.equal((await request('explore/channel-options?ids=' + externalId))[0].title, 'Second Studio');
+  const review = await request('explore/videos/' + publicVideo + '/review', 'POST', {
+    studio: true,
+    videoId,
+  });
+  await waitFor('writing-jobs/' + review.jobId);
+  const publicPath = 'ideas/public?videoId=' + publicVideo;
+  const [proposed] = await request(publicPath);
+  assert.equal(proposed.evidence[0].id, externalId);
+  assert.equal(proposed.evidence[1].videoId, publicVideo);
+  assert.equal(proposed.count, 2);
+  assert.deepEqual(await request('ideas/public?videoId=' + videoId), []);
+  await request('ideas/' + proposed._id, 'PATCH', { state: 'saved' });
+  const writing = await request('scripts', 'POST', {
+    ideaId: proposed._id,
+    length: 'medium',
+    brief: { language: 'English' },
+  });
+  const externalScript = 'scripts/' + (await waitFor('writing-jobs/' + writing.jobId)).result.scriptId;
+  assert.equal((await request(externalScript)).evidence[0].videoId, publicVideo);
+  token = (await request('auth/login', 'POST', other)).accessToken;
+  assert.deepEqual(await request(publicPath), []);
+  await request(externalScript, 'GET', undefined, 404);
+  token = ownerToken;
+  assert.equal((await request('channel')).channel.id, channelId);
+  assert.equal((await request('channel/videos')).videos[0].id, videoId);
+  console.log('External audience, connected channel preservation and private idea workflow passed');
   const base = 'channel/videos/' + videoId;
   await request(base + '/comments/import', 'POST');
   assert.equal((await waitFor(base + '/comments/status')).totalComments, 6);

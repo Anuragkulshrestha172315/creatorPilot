@@ -81,7 +81,15 @@ function People({ token }: { token: string }) {
     </section>
   );
 }
-function PeopleList({ mine, token }: { mine: boolean; token: string }) {
+export function PeopleList({
+  mine,
+  token,
+  studio = false,
+}: {
+  mine: boolean;
+  token: string;
+  studio?: boolean;
+}) {
   const [pages, save] = useState<Page[]>([]);
   const [cursor, set] = useState({ page: '' });
   const [error, fail] = useState('');
@@ -123,7 +131,11 @@ function PeopleList({ mine, token }: { mine: boolean; token: string }) {
       {!people.size && !busy && !error && !more && <p>No channels to display.</p>}
       <div className="xp-grid">
         {Array.from(people.values(), (p) => (
-          <Link key={p.channelId} className="xp-identity" to={'/channel/' + p.channelId}>
+          <Link
+            key={p.channelId}
+            className="xp-identity"
+            to={(studio ? '/studio?channel=' : '/channel/') + p.channelId}
+          >
             <Portrait title={p.title} url={thumb(p.thumbnails)} />
             <b>{p.title}</b>
           </Link>

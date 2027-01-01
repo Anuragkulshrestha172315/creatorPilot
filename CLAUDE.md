@@ -12,9 +12,12 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-The working branch is `feature/private-topic-studio`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
+The working branch is `feature/studio-public-audience`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
 
 ### Signed-in Studio
+
+- From audience supports a primary connected channel and public research without changing the connection. Search by channel name or handle, paste a YouTube channel, watch, Shorts, live or share link, or use the saved channel switcher. My subscriptions reuses the in-memory My YouTube grant. Saved items link back to Studio.
+- `/studio?channel=<channelId>` browses paginated public uploads. `/studio?watch=<videoId>` loads public comments and can analyze one batch of up to 100 at a time. Studio saves evidence-backed ideas per account and video. This path needs no connected channel and never replaces primary imports.
 
 - `/studio?section=topic` offers Generate with AI and Write my own without a connected channel. Both open the saved draft in the existing editor. My scripts shares the signed-in account's searchable Scripts library.
 
@@ -319,6 +322,8 @@ Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` a
 
 ### Studio ideas and drafts
 
+- Authenticated `GET /api/v1/explore/channel-options?ids=...` resolves up to 50 channel IDs per batch. Studio passes `{studio:true}` to the existing public video review POST. The worker uses the server-resolved video and channel plus matching comment references to upsert an idea in the review transaction. `GET /api/v1/ideas/public?videoId=...` returns the caller's unexpired, non-dismissed public-video ideas. Save, dismiss and draft actions reuse existing routes.
+
 - Authenticated `POST /api/v1/scripts/manual` validates title (350 characters) and content (20,000 characters), creates a private draft with the session owner and returns scriptId. It uses the existing Script schema and skips AI. Topic generation still uses `POST /api/v1/explore/scripts`.
 
 - `GET /api/v1/ideas` and `POST /api/v1/ideas/generate` optionally accept `?videoId=<11-character ID>`. Scoped requests rank before limiting within that upload, keep a separate source hash, filter saved evidence by video and return a generated flag even after dismissals. Requests without the parameter retain channel-wide behavior.
@@ -395,6 +400,10 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-02 · Studio public audience research
+
+Added public channel and video switching, saved channels and subscription selection. Verified both builds and typechecks, 82 tests, isolated Mongo and workflow integrations, private access across accounts and unchanged primary uploads. Chrome checks covered desktop and mobile in light and dark, handle and name search, shared, Shorts and watch links, invalid links, simulated subscriptions and reopening a generated script. Providers were mocked. No model or auth changes.
 
 ### 2027-01-02 · Private topic scripts
 

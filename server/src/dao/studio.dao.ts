@@ -137,6 +137,15 @@ export async function ideas(userId: string, generate: boolean, videoId?: string)
       .lean(),
   };
 }
+export const publicIdeas = (userId: string, videoId: string) =>
+  Idea.find({
+    userId,
+    ...visible(),
+    state: { $ne: 'dismissed' },
+    evidence: { $elemMatch: { type: 'public-video', videoId } },
+  })
+    .sort({ createdAt: -1 })
+    .lean();
 export const changeIdea = (userId: string, _id: string, state: string) =>
   Idea.findOneAndUpdate({ userId, _id, ...visible() }, { state }, { returnDocument: 'after' }).lean();
 
@@ -258,18 +267,34 @@ export async function processTask(userId: string, _id: string, model: string, ge
       900,
     );
     const references = sources.filter((_, i) => review.ids.split(',').some((id) => id.trim() === String(i)));
-    return complete(async () =>
-      references.length
-        ? {
-            ...review,
-            ids: references
-              .map((s) => s.id)
-              .slice(0, 8)
-              .join(','),
-            sourceHash,
-          }
-        : { need: 'Not enough evidence in these comments.', ids: '', sourceHash },
-    );
+    return complete(async (session) => {
+      if (!references.length) return { need: 'Not enough evidence in these comments.', ids: '', sourceHash };
+      const proof = references.slice(0, 8);
+      // Only Studio reviews carry a server-resolved video and channel. Public video pages keep their lightweight review.
+      if (input.videoId) {
+        const videoId = String(input.videoId);
+        await Idea.updateOne(
+          { userId, sourceHash, rank: 1 },
+          {
+            $setOnInsert: {
+              title: review.angle.slice(0, 300),
+              need: review.need,
+              angle: review.angle,
+              coverage: review.questions,
+              count: proof.length,
+              hypothesis: false,
+              evidence: [
+                { type: 'public-video', id: input.channelId, videoId, text: input.title },
+                ...proof.map((c) => ({ type: 'comment', id: c.id, videoId, text: c.text })),
+              ],
+              expiresAt: new Date(+job.createdAt + month - 600000),
+            },
+          },
+          { upsert: true, session },
+        );
+      }
+      return { ...review, ids: proof.map((s) => s.id).join(','), sourceHash };
+    });
   }
   if (job.feature === 'feedback') {
     const draft = await script(userId, input.scriptId);

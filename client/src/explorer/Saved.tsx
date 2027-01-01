@@ -20,6 +20,9 @@ function Item({ id }: { id: string }) {
       ) : (
         <Status shape={channel ? 'profile' : 'thumbnail'} error={result.error} retry={result.refetch} />
       )}
+      <Link className="xp-back" to={'/studio?' + (channel ? 'channel' : 'watch') + '=' + id}>
+        Open in Studio
+      </Link>
       <SaveButton id={id} kind={channel ? 'channel' : 'video'} />
     </article>
   );

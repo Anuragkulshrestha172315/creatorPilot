@@ -304,3 +304,80 @@
     justify-content: center;
   }
 }
+.source-bar,
+.source-bar form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.source-bar {
+  margin: 0 0 22px;
+}
+.source-bar select {
+  max-width: 32%;
+  min-width: 180px;
+}
+.source-bar form {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 5px 5px 5px 14px;
+  border-radius: 12px;
+  color: var(--dim);
+}
+.source-bar input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+}
+.source-bar svg {
+  flex-shrink: 0;
+}
+.source-bar .xp-btn {
+  padding: 8px 14px;
+}
+.source-back,
+.source-grid,
+.source-head {
+  margin-block: 16px;
+}
+.source-grid .xp-identity,
+.source-head .xp-identity {
+  padding: 0;
+  min-width: 0;
+}
+.source-grid .xp-identity:hover {
+  color: var(--purple);
+}
+.source-head .xp-actions {
+  margin: 0;
+}
+.flow-video > .xp-actions {
+  margin: 0;
+  flex: none;
+}
+@media (max-width: 760px) {
+  .source-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .source-bar select {
+    max-width: 100%;
+  }
+  .source-bar form {
+    gap: 7px;
+    padding-left: 9px;
+  }
+  .source-bar input {
+    font-size: 13px;
+  }
+  .source-bar .xp-btn svg {
+    display: none;
+  }
+  .source-head {
+    flex-wrap: wrap;
+  }
+}

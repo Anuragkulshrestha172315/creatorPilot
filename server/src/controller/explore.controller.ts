@@ -36,6 +36,11 @@ export function createExploreController({
   return {
     feed: listing(service.feed),
     find: listing(service.find),
+    channelOptions: route((req) => {
+      const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',') : [];
+      if (!ids.length || ids.length > 50) throw new AppError(400, 'Choose up to 50 channels.');
+      return service.channelOptions(ids.map((id) => valid(id, channelPattern)));
+    }),
     channel: route(async (req) => {
       const channel = await service.channel(valid(req.params.id, channelPattern));
       return { channel, history: await snapshot(channel) };
@@ -51,6 +56,7 @@ export function createExploreController({
       if (!comments.length) throw new AppError(409, 'No audience comments to analyze.');
       const sources = comments.map((c) => ({ id: c.id, text: c.text.slice(0, 400) }));
       return enqueue(req.authUser!.id, 'review', {
+        ...(req.body?.studio === true ? { videoId: video.id, channelId: video.snippet.channelId } : {}),
         title: video.snippet.title,
         description: video.snippet.description.slice(0, 1600),
         sources,

@@ -1,3 +1,4 @@
+import { AudienceSource, publicSource } from './PublicAudience';
 import Writing from './Writing';
 import { useCopy, LanguagePicker } from './ScriptLanguage';
 import { useEffect, useState, useLayoutEffect } from 'react';
@@ -15,11 +16,12 @@ export default function Studio() {
   const userId = useAppSelector((s) => s.auth.user!.id);
   const [params, setParams] = useSearchParams();
   const videoId = params.get('video') || '';
+  const external = publicSource(params);
   const topic = params.get('section') === 'topic';
   const { t } = useCopy();
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [videoId, topic]);
+  }, [params]);
   const query = api.useGetChannelQuery(userId, { skip: topic });
   const channel = query.currentData?.data;
   const [url, setUrl] = useState('');
@@ -45,7 +47,8 @@ export default function Studio() {
         {topic ? (
           <LanguagePicker />
         ) : (
-          active && (
+          active &&
+          !external && (
             <div className="flow-identity">
               <strong>{active.snippet.title}</strong>
               <span>Synced {date(channel.fetchedAt || '')}</span>
@@ -60,7 +63,12 @@ export default function Studio() {
         <button
           type="button"
           aria-pressed={!topic}
-          onClick={() => setParams(videoId ? { video: videoId } : {})}
+          onClick={() =>
+            setParams((prev) => {
+              prev.delete('section');
+              return prev;
+            })
+          }
         >
           <Icon name="channel" />
           {t('From audience')}
@@ -68,7 +76,12 @@ export default function Studio() {
         <button
           type="button"
           aria-pressed={topic}
-          onClick={() => setParams({ section: 'topic', ...(videoId ? { video: videoId } : {}) })}
+          onClick={() =>
+            setParams((prev) => {
+              prev.set('section', 'topic');
+              return prev;
+            })
+          }
         >
           <Icon name="script" />
           {t('From topic')}
@@ -77,7 +90,7 @@ export default function Studio() {
       {topic ? (
         <Writing topicStudio />
       ) : (
-        <>
+        <AudienceSource primary={active?.snippet.title}>
           <Problem error={update.error} />
           {query.isError ? (
             <Status error={query.error} retry={query.refetch} />
@@ -131,7 +144,7 @@ export default function Studio() {
               select={(id) => setParams(id ? { video: id } : {})}
             />
           )}
-        </>
+        </AudienceSource>
       )}
     </div>
   );

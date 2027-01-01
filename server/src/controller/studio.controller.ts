@@ -33,6 +33,11 @@ function selectedVideo(req: Request) {
   return id;
 }
 export const createStudioController = ({ dao }: { dao: typeof studio }) => ({
+  publicIdeas: endpoint((u, _, req) => {
+    const videoId = selectedVideo(req);
+    if (!videoId) throw new AppError(400, 'Choose a video.');
+    return dao.publicIdeas(u, videoId);
+  }),
   list: endpoint((u, _, req) => dao.ideas(u, false, selectedVideo(req))),
   generate: endpoint((u, _, req) => dao.ideas(u, true, selectedVideo(req))),
   update: endpoint((u, b, r) => {

@@ -25,6 +25,7 @@ const search = limit(20);
 export const exploreRouter = Router();
 exploreRouter.use(limit(150));
 exploreRouter.get('/channels', (req, res, next) => (req.query.q ? search(req, res, next) : next()), c.find);
+exploreRouter.get('/channel-options', authenticate, c.channelOptions);
 exploreRouter.get('/channels/:id', c.channel);
 exploreRouter.get(
   '/channels/:id/videos',

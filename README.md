@@ -6,6 +6,8 @@ Sign in with Google or email, then use My YouTube to request read-only permissio
 
 ## Creator workflow
 
+In **Studio → From audience**, search by channel name, @handle or YouTube link. Select **Save channel** to keep a channel in the switcher, or choose **My subscriptions** after granting My YouTube access. Select an upload or paste a video link to review public comments, then choose **Analyze with AI**. Save a supported idea and generate a private script. This works independently of the primary channel connection.
+
 Sign in, open [Studio](http://localhost:5174/studio) and connect a channel using its handle or URL. Choose a public upload with at least five distinct, usable comments. Select **Import comments**, **Analyze audience** and **Generate ideas**. Check the supporting comments, select an idea and choose **Save idea**. Optionally customize the brief, then choose **Generate script**. The editor opens automatically. Edit and save the draft, then choose **Teleprompter** and **Start**.
 
 Studio reads public channel data with `YOUTUBE_API_KEY`. Analysis and script writing use `GEMINI_API_KEY` and optional `GEMINI_MODEL`. Set these in `server/.env` and restart the local Compose stack below after edits. Live requests consume provider quota and may incur costs. My YouTube's separate analytics permission is optional.

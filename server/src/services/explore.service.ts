@@ -194,6 +194,11 @@ export function createExplorer(apiKey: string | null, fetchImpl = fetch) {
   return {
     feed,
     find,
+    channelOptions: async (ids: string[]) =>
+      (await channels({ id: ids.join(',') })).map((row) => {
+        const card = channelCard(row);
+        return { id: card.id, title: card.snippet.title };
+      }),
     channel: async (id: string) => channelCard(await channel(id)),
     uploads,
     video,

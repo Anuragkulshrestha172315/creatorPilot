@@ -152,3 +152,51 @@ function Draft({ idea }: { idea: AudienceIdea }) {
     </div>
   );
 }
+
+export function PublicIdeas({ videoId }: { videoId: string }) {
+  const { data, act, busy, failed, status } = useStudio<AudienceIdea[]>('ideas/public?videoId=' + videoId);
+  if (!data) return status;
+  return (
+    <>
+      {failed && status}
+      {data.map((idea) => (
+        <section key={idea._id} className="xp-box flow-idea">
+          <small>
+            {idea.state === 'saved' ? 'Saved idea' : 'Next video idea'} · {idea.count} supporting comments
+          </small>
+          <h3>{idea.title}</h3>
+          <p>
+            <b>Viewer needs</b> · {idea.need}
+          </p>
+          <p>
+            <b>Questions</b> · {idea.coverage}
+          </p>
+          <details>
+            <summary>Evidence</summary>
+            {idea.evidence
+              .filter((e) => e.type === 'comment')
+              .map((e) => (
+                <blockquote key={e.id}>{e.text}</blockquote>
+              ))}
+          </details>
+          <div className="xp-actions">
+            {idea.state !== 'saved' && (
+              <button
+                className="xp-btn primary"
+                disabled={busy}
+                onClick={() => act('ideas/' + idea._id, 'PATCH', { state: 'saved' })}
+              >
+                <Icon name="bookmark" />
+                Save idea
+              </button>
+            )}
+            <button disabled={busy} onClick={() => act('ideas/' + idea._id, 'PATCH', { state: 'dismissed' })}>
+              Dismiss
+            </button>
+          </div>
+          {idea.state === 'saved' && <Draft idea={idea} />}
+        </section>
+      ))}
+    </>
+  );
+}

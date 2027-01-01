@@ -11,6 +11,7 @@ const c = createStudioController({ dao });
 export const studioRouter = Router();
 studioRouter.use(['/ideas'], authenticate, createUserRateLimiter(120));
 studioRouter.get('/ideas', c.list);
+studioRouter.get('/ideas/public', c.publicIdeas);
 studioRouter.post('/ideas/generate', createUserRateLimiter(15), c.generate);
 studioRouter.patch('/ideas/:id', c.update);
 
