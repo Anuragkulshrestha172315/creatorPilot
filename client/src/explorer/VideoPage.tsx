@@ -88,7 +88,7 @@ function Audience({
               disabled={busy}
               onClick={() => act('explore/videos/' + id + '/review?page=' + encodeURIComponent(page))}
             >
-              <Icon name="spark" />
+              <Icon name="script" />
               Analyze with AI
             </button>
           </div>

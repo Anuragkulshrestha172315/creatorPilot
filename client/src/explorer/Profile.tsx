@@ -117,7 +117,7 @@ function Identity({ account }: { account: Account }) {
       </section>
       <div className="cp-shortcuts">
         <Link to="?section=writing">
-          <Icon name="spark" />
+          <Icon name="script" />
           <div>
             <strong>Writing preferences</strong>
             <p>

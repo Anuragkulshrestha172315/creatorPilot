@@ -35,7 +35,6 @@ const paths = {
   arrow: 'M5 12h14m-6-6 6 6-6 6',
   back: 'M19 12H5m6 6-6-6 6-6',
   up: 'M6 18 18 6M7 6h11v11',
-  spark: 'm10 4 2.3 6.6L19 13l-6.7 2.3L10 22l-2.3-6.7L1 13l6.7-2.4zM19 2v6m-3-3h6',
   plus: 'M5 12h14M12 5v14',
 };
 export function Icon({ name }: { name: keyof typeof paths }) {

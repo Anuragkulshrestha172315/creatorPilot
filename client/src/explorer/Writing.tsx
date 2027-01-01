@@ -1,3 +1,4 @@
+import { Progress } from './Workflow';
 import { usePreferences } from './Preferences';
 import { Skeleton } from './Skeleton';
 import { useCopy, LanguagePicker } from './ScriptLanguage';
@@ -10,7 +11,13 @@ import { Editor, Style } from './Editor';
 import { date, Icon, Login } from './UI';
 import './forms.css';
 
-type Draft = { _id: string; title: string; updatedAt: string; duration?: keyof typeof durations };
+type Draft = {
+  ideaId?: string;
+  _id: string;
+  title: string;
+  updatedAt: string;
+  duration?: keyof typeof durations;
+};
 export function Composer({
   videoId,
   picks,
@@ -70,7 +77,7 @@ export function Composer({
             className="xp-btn primary"
             disabled={busy || (!!videoId && !ids?.length) || (!videoId && !topic.trim())}
           >
-            <Icon name="spark" />
+            <Icon name="script" />
             {t(busy ? 'Working…' : videoId ? 'Generate follow-up' : 'Generate script')}
           </button>
           {status}
@@ -92,13 +99,20 @@ export default function Writing() {
   const [query, filter] = useState('');
   const user = useAppSelector((s) => s.auth.user);
   const { data, status } = useStudio<Draft[]>(user ? 'scripts' : '');
+  const results = data?.filter((d) => d.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <>
       <div className="xp-intro" lang={lang}>
         <div>
           <h1>{t('Scripts')}</h1>
           <p>
-            {t('Start from a topic or select audience requests on any')} <Link to="/">{t('video')}</Link>.
+            {id && user ? (
+              t('Review your draft and rehearse with the teleprompter.')
+            ) : (
+              <>
+                {t('Start from a topic or select audience requests on any')} <Link to="/">{t('video')}</Link>.
+              </>
+            )}
           </p>
         </div>
         <div className="xp-actions">
@@ -111,7 +125,8 @@ export default function Writing() {
           )}
         </div>
       </div>
-      <div className="xp-columns" lang={lang}>
+      {id && data?.find((d) => d._id === id)?.ideaId && <Progress step={6} />}
+      <div className="xp-columns xp-writing" lang={lang}>
         <div>
           {id && user ? (
             <div className="studio">
@@ -130,7 +145,10 @@ export default function Writing() {
           )}
         </div>
         <aside className="xp-box">
-          <h2>{t('Draft library')}</h2>
+          <div className="xp-row">
+            <h2>{t('Draft library')}</h2>
+            {data && <span>{data.length}</span>}
+          </div>
           {user ? status : <p>{t('Sign in to save, edit and review scripts.')}</p>}
           {data && !data.length && <p>{t('Generated scripts will appear here.')}</p>}
           {data && data.length > 0 && (
@@ -143,21 +161,20 @@ export default function Writing() {
               onChange={(e) => filter(e.target.value)}
             />
           )}
-          {data
-            ?.filter((d) => d.title.toLowerCase().includes(query.trim().toLowerCase()))
-            .map((d) => (
-              <Link
-                className={d._id === id ? 'xp-draft active' : 'xp-draft'}
-                key={d._id}
-                to={'/scripts/' + d._id}
-              >
-                {d.title}
-                <small>
-                  {d.duration && t(durations[d.duration]) + ' · '}
-                  {date(d.updatedAt)}
-                </small>
-              </Link>
-            ))}
+          {data?.length && !results?.length ? <p>{t('No matching drafts.')}</p> : null}
+          {results?.map((d) => (
+            <Link
+              className={d._id === id ? 'xp-draft active' : 'xp-draft'}
+              key={d._id}
+              to={'/scripts/' + d._id}
+            >
+              {d.title}
+              <small>
+                {d.duration && t(durations[d.duration]) + ' · '}
+                {date(d.updatedAt)}
+              </small>
+            </Link>
+          ))}
         </aside>
       </div>
     </>

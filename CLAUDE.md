@@ -12,7 +12,14 @@ This file is the maintained project history and current-state reference.
 
 ## Current state
 
-The working branch is `feature/channel-explorer`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
+The working branch is `feature/creator-workflow`. The user pivoted to a public channel-first studio after requesting a recoverable GitHub copy. The pre-pivot commit `13c4a70` is verified on GitHub at `origin/backup/studio-13c4a70`. Keep it unchanged. To inspect it separately, run `git fetch origin backup/studio-13c4a70` and `git worktree add --detach ../creatorpilot-recovery FETCH_HEAD`. The prior [specification](CreatorPilot_Complete_Spec.md) records the original scope. The video-first studio replaces the earlier workspace. Old dashboard paths fall back to Discover. Older history below describes retired screens.
+
+### Signed-in Studio
+
+- Open `/studio` in the explorer navigation. Connect one public YouTube channel by handle or link, then search or sort up to 50 recent uploads. The separate My YouTube permission grant is optional for this flow.
+- `/studio?video=<id>` loads the selected upload, comment import and analysis status. Studio polls active jobs, shows supporting excerpts, and offers refresh or re-import for expired data. Analysis needs five distinct usable comments. Generated ideas are ranked from that video's insights.
+- Save an idea to use a brief with account defaults or customize it. Generation opens the existing editor at `/scripts/:id`. The Teleprompter button reads the current editor text. Return to the same upload to see saved ideas and open existing drafts.
+- Discover and uploads use frameless 4/2/1 video grids with a single violet accent on neutral light and dark surfaces.
 
 ### Account settings
 
@@ -22,7 +29,7 @@ The signed-in `/profile` page groups profile, script defaults, personalization, 
 
 - Discover rotates three of eight original script starters. New ideas excludes the current set. Opening /ideas/:slug allows public editing and copying. Signing in resumes the settings, text and message. The conversation lives on the page and each successful rewrite saves a separate private script and production kit.
 - The script workshop supports English, Hindi and Hinglish interface copy; the eight starter scripts have Hindi and Hinglish versions. The language preference is stored locally.
-- For signed-in users, the subscription section sits after the first nine public videos and before subsequent scroll batches. It requires the existing in-memory My YouTube grant. The browser reads six subscribed channels per group and up to five uploads each. Rankings filter to public videos and available lifetime counts. Users can select a channel, change metric, compare against median views and expand their own analytics. No new Google scopes.
+- For signed-in users, the subscription section sits after the first eight public videos and before subsequent scroll batches. It requires the existing in-memory My YouTube grant. The browser reads six subscribed channels per group and up to five uploads each. Rankings filter to public videos and available lifetime counts. Users can select a channel, change metric, compare against median views and expand their own analytics. No new Google scopes.
 
 ### Appearance and motion
 
@@ -30,8 +37,8 @@ The signed-in `/profile` page groups profile, script defaults, personalization, 
 - IntersectionObserver triggers one-time section, card and chart entrances in motion.css. MutationObserver registers incoming batches and unregisters removed items. The page remains readable without observers or if the optional Lenis chunk fails.
 
 - The header switch on studio and auth screens changes the shared light and dark palette. The same-origin public/theme.js runs before paint, taking the saved creatorpilot.theme value or initial device preference. Keep it in the Docker build context.
-- Theme.tsx uses a circular View Transition mask originating at the switch. Unsupported browsers and reduced motion use an immediate theme change. Smooth navigation, back to top, skeleton shimmer, and image fades respect reduced motion. Teleprompter timing stays independent.
-- Skeleton.tsx renders placeholders for initial and incremental requests. CoverImage maintains aspect ratio and clears shimmer on image load or error. No API changes.
+- Theme.tsx uses a circular View Transition mask originating at the switch. Unsupported browsers and reduced motion use an immediate theme change. Smooth navigation, back to top, skeleton pulse, and image fades respect reduced motion. Teleprompter timing stays independent.
+- Skeleton.tsx renders placeholders for initial and incremental requests. CoverImage maintains aspect ratio and clears the pulse on image load or error. No API changes.
 
 ### Creator briefs and production kits
 
@@ -262,12 +269,12 @@ Both `package-lock.json` files and the remaining project configuration files are
 - JWTs use distinct secrets. Access tokens expire in 15 minutes and include a session version; refresh tokens expire in 7 days, include a `jti`, rotate via a conditional atomic DAO update, and are stored only as SHA-256 hashes. Current refresh-token `jti` and `iat` claims allow the exact current JWT to be reissued during the 10-second previous-token grace window without storing a raw token. Older reuse revokes the session. Logout and password reset revoke the session version and clear current and previous refresh state.
 - Verification links expire after 24 hours; reset links expire after 15 minutes. Both are random 32-byte tokens stored only as SHA-256 hashes and consumed atomically.
 - CORS allows only `CLIENT_URL` with credentials. Morgan logs method/status/timing only, never request URLs or tokens.
-- The client uses React Router; its home page presents planned product capabilities and keeps its internal navigation anchors in-page. The backend health endpoint remains available but is not shown publicly on the homepage.
+- React Router renders Discover at the root and guards Studio alongside the other private explorer routes.
 - Redux stores access tokens in memory only. RTK Query runs one shared refresh on app load, including React StrictMode remounts, and uses `async-mutex` to serialize one refresh-and-retry after an eligible 401. A refresh 429/network/5xx error preserves auth state and offers an explicit retry instead of redirecting to login.
 - Vite proxies `/api` to `API_TARGET`, defaulting to `http://localhost:5000`. Compose sets it to `http://server:5000` and runs Vite with `--host 0.0.0.0`.
 - Compose bind-mounts client and server source for development reloads. The server requires `server/.env` via `env_file`; do not commit it.
-- Dashboard screens read channel and video data through RTK Query and `useChannelData`. The default state is disconnected. Sample fixtures are dynamically loaded only in development, clearly labelled, and excluded from production builds; preview starts from the disconnected state and can be exited from its banner.
-- Profile connects through the protected channel API. Its sample preview totals, chart, and sortable video table remain separate from real data. Public-data growth or period comparisons are not shown.
+- Studio.tsx uses the shared channelApi RTK Query cache with user-scoped keys and active-job polling. AudienceIdeas.tsx hands validated saved ideas to the existing useStudio writing job poller. Workflow.tsx shares progress with Scripts.
+- The explorer hosts Studio and the separate profile settings page. The old dashboard and its sample mode remain absent. Mock providers are confined to the server integration fixture.
 - YouTube API access uses only the optional server-side `YOUTUBE_API_KEY`, sent in the `X-goog-api-key` header. The API key is never sent to the client or included in URLs/logs/errors. Without the key, channel routes return HTTP 503 while the application can still start.
 - Channel and video persistence is scoped to the authenticated user. Refresh fetches complete before transactional replacement, so failed fetches preserve stored data. Refresh locks and per-user rate limits prevent concurrent/excess requests; data older than 30 days is not served.
 - Comment import uses `commentThreads.list` only, with the API key in `X-goog-api-key`, up to five 100-thread pages, and no YouTube calls during comment search/listing. Comment records and import status are user/video scoped; atomic locks and cooldowns prevent overlapping or excessive imports. Successful imports replace stored threads transactionally, while failures retain the previous fetched comments.
@@ -307,6 +314,12 @@ Use the example config for variable names. Production requires HTTPS, explicit R
 Run `bash scripts/check.sh` with Redis. Then run `bash scripts/integration.sh` against a disposable local Mongo replica and `bash scripts/container-smoke.sh` for isolated production image checks. See README.md.
 
 ## API
+
+### Studio ideas and drafts
+
+- `GET /api/v1/ideas` and `POST /api/v1/ideas/generate` optionally accept `?videoId=<11-character ID>`. Scoped requests rank before limiting within that upload, keep a separate source hash, filter saved evidence by video and return a generated flag even after dismissals. Requests without the parameter retain channel-wide behavior.
+- `PATCH /api/v1/ideas/:id` accepts saved or dismissed state. `POST /api/v1/scripts` takes a saved ideaId, length, optional regenerate and optional brief. Supplying the brief requests the production kit and narration with the idea's evidence. Existing callers without a brief retain their original output format.
+- Local Google sign-in uses GOOGLE_SIGN_IN_CLIENT_ID or GOOGLE_CLIENT_ID. Public uploads use YOUTUBE_API_KEY. Analysis and writing use GEMINI_API_KEY and optional GEMINI_MODEL. See README.md for the local Compose command.
 
 ### Account preferences
 
@@ -378,6 +391,12 @@ npm start # server production entry point
 From the project root, local containers start with `docker compose up --build` once `server/.env` is configured.
 
 ## Studio implementation history
+
+### 2027-01-01 · Creator workflow
+
+Adapted the backup branch's typed channel queries, upload selection, analyzed video lookup and idea actions inside Explorer. Handled blank YouTube descriptions before required-field validation. No database schema or authentication changes.
+
+Verified both typechecks and builds, 82 tests, isolated Mongo integration and `bash scripts/workflow.sh` with fresh MongoDB and Redis, real workers and mocked YouTube and Gemini. Chrome checks used a temporary account at 320, 390, 800 and 1360 px in light and dark. Covered connection through playback, job failures, retries, empty imports, 409s and API errors. Local readiness passed. Live Google sign-in, provider quota, Gemini output quality and deployment remain unverified.
 
 ### 2027-01-01 · Creator account settings
 

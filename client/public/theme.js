@@ -11,5 +11,5 @@
   if (saved === 'light' || saved === 'dark') root.dataset.theme = saved;
   else root.dataset.theme = system.matches ? 'dark' : 'light';
   root.style.colorScheme = root.dataset.theme;
-  root.style.backgroundColor = root.dataset.theme === 'dark' ? '#10121d' : '#f7f8fc';
+  root.style.backgroundColor = root.dataset.theme === 'dark' ? '#121214' : '#f8f8f8';
 })();

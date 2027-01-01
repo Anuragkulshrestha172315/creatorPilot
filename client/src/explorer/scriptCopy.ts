@@ -1,5 +1,10 @@
 // English source text maps to Hindi and Roman-script Hinglish.
 export const phrases: Record<string, [string, string]> = {
+  'Review your draft and rehearse with the teleprompter.': [
+    'ड्राफ़्ट जाँचें और टेलीप्रॉम्प्टर के साथ अभ्यास करें।',
+    'Draft check karo aur teleprompter ke saath practice karo.',
+  ],
+  'No matching drafts.': ['कोई ड्राफ़्ट नहीं मिला।', 'Koi draft nahi mila.'],
   'Script interface language': ['स्क्रिप्ट की भाषा', 'Script ki language'],
   'Script picks': ['चुनी हुई स्क्रिप्ट', 'Khaas script ideas'],
   'New ideas': ['नए विचार', 'Naye ideas'],

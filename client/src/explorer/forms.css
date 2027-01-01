@@ -28,7 +28,7 @@
 }
 .studio blockquote {
   padding-left: 16px;
-  border-left: 3px solid #cc734d;
+  border-left: 3px solid var(--purple);
   margin: 14px 0;
 }
 .studio button {

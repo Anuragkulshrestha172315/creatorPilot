@@ -140,7 +140,10 @@ export function Editor({ id }: { id: string }) {
   }
   return (
     <article>
-      <h2>{data.title}</h2>
+      <div className="xp-row xp-script-title">
+        <h2>{data.title}</h2>
+        <Prompter content={content} />
+      </div>
       {data.brief && (
         <p>
           {[
@@ -174,7 +177,6 @@ export function Editor({ id }: { id: string }) {
           }}
         />
       </label>
-      <Prompter content={content} />
       <div className="xp-words">
         {words} {t('words')} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} ({wpm}{' '}
         {t('words')}/min)

@@ -115,11 +115,10 @@ export function IdeaShelf() {
       <div className="xp-picks">
         {list
           .map((i) => localized(i, language))
-          .map((i) => (
+          .map((i, index) => (
             <Link className="xp-pick" key={i.slug} to={'/ideas/' + i.slug}>
               <span>
-                <Icon name="spark" />
-                {t(i.format)}
+                0{index + 1} / {t(i.format)}
               </span>
               <h3>{i.title}</h3>
               <p>{i.text.split('\n')[0]}</p>
@@ -330,7 +329,7 @@ function Workshop({ idea: original }: { idea: Idea }) {
           </label>
           {user ? (
             <button className="xp-btn primary" disabled={busy || !text.trim() || !topic.trim()}>
-              <Icon name="spark" />
+              <Icon name="script" />
               {t(busy ? 'Rewriting…' : request.trim() ? 'Send & rewrite' : 'Apply settings')}
             </button>
           ) : (

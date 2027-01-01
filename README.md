@@ -4,6 +4,12 @@ Open Discover to browse random popular YouTube videos and channels or search by 
 
 Sign in with Google or email, then use My YouTube to request read-only permission for your channels, subscriptions, public subscribers and historical analytics. Reports for your own videos appear while this session is active. Private subscriptions cannot be listed. Public growth charts show observations collected on distinct days over the last 30 days.
 
+## Creator workflow
+
+Sign in, open [Studio](http://localhost:5174/studio) and connect a channel using its handle or URL. Choose a public upload with at least five distinct, usable comments. Select **Import comments**, **Analyze audience** and **Generate ideas**. Check the supporting comments, select an idea and choose **Save idea**. Optionally customize the brief, then choose **Generate script**. The editor opens automatically. Edit and save the draft, then choose **Teleprompter** and **Start**.
+
+Studio reads public channel data with `YOUTUBE_API_KEY`. Analysis and script writing use `GEMINI_API_KEY` and optional `GEMINI_MODEL`. Set these in `server/.env` and restart the local Compose stack below after edits. Live requests consume provider quota and may incur costs. My YouTube's separate analytics permission is optional.
+
 ## Research and recording
 
 Use Videos to search by topic and Channels to search by creator. A handle or video link goes directly to its matching view. Scroll to load more results automatically or use Load more. Filter by duration and sort each incoming batch by views, date or comment count. Select up to eight comments across batches for a follow-up script. Compare up to three public videos across channels during your visit. The selection clears on reload, account changes or leaving the studio. The draft editor supports text export, copy, word count, a reading time estimate and an adjustable teleprompter.
@@ -33,6 +39,8 @@ In Google Auth Platform → Clients, edit the Web application client matching th
 Reload /login and check that the Google button opens the account chooser. A 403 on /gsi/button with an origin error means Google has rejected the browser origin before a credential reaches the API. After signing in, check /profile and refresh to confirm session persistence.
 
 ## Verification
+
+For a full API workflow with mocked YouTube and Gemini, run `bash scripts/workflow.sh` from the repository root with server dependencies installed and Docker running. It builds the server, starts temporary MongoDB 8 and Redis 7 containers, runs the real API and workers with an isolated test account, and removes the containers. Leave loopback ports 27029, 6398 and 5098 free. The fixture exercises password login, upload discovery, comment import, insights, evidence, scoped ideas, save and dismissal, draft generation, editing and expiry. It does not load the server environment file or call external providers.
 
 Run `REDIS_TEST_URL=redis://127.0.0.1:6380 bash scripts/check.sh` with studio Redis available. The default Redis test port is 6379. The optional `bash scripts/integration.sh` requires compiled server files and a disposable MongoDB replica on 127.0.0.1 port 27029. It uses only random test databases. For the replica, start an empty MongoDB 8 instance on that port with replica set name pilot and initialize it with a single localhost member.
 

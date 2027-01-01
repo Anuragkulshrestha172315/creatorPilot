@@ -14,7 +14,7 @@ export function ThemeToggle() {
     function apply() {
       root.dataset.theme = theme;
       root.style.colorScheme = theme;
-      root.style.backgroundColor = theme === 'dark' ? '#10121d' : '#f7f8fc';
+      root.style.backgroundColor = theme === 'dark' ? '#121214' : '#f8f8f8';
       flushSync(() => {
         window.dispatchEvent(new Event('creatorpilot-theme'));
       });
