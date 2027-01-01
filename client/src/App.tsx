@@ -17,6 +17,7 @@ import VerifyEmailPage from './pages/VerifyEmailPage';
 import { lazy, Suspense } from 'react';
 import { Skeleton } from './explorer/Skeleton';
 import { Saved } from './explorer/Saved';
+const Studio = lazy(() => import('./explorer/Studio'));
 const Profile = lazy(() => import('./explorer/Profile'));
 export default function App() {
   return (
@@ -30,6 +31,14 @@ export default function App() {
           <Route path="channel/:id" element={<ChannelPage />} />
           <Route path="video/:id" element={<VideoPage />} />
           <Route element={<ProtectedRoute />}>
+            <Route
+              path="studio"
+              element={
+                <Suspense fallback={<Skeleton />}>
+                  <Studio />
+                </Suspense>
+              }
+            />
             <Route path="mine" element={<Owner />} />
             <Route
               path="profile"

@@ -8,10 +8,10 @@ import { explorer, type Snapshot } from './api';
 import { CoverImage, Chart, count, date, duration, full, Icon, Portrait, Status, thumb } from './UI';
 import type { Video } from '../types/youtube';
 
-export function VideoCard({ video: v }: { video: Video }) {
+export function VideoCard({ video: v, to }: { video: Video; to?: string }) {
   const image = v.snippet.thumbnails?.high?.url || thumb(v.snippet.thumbnails);
   return (
-    <Link to={'/video/' + v.id} className="xp-video">
+    <Link to={to ?? '/video/' + v.id} className="xp-video">
       <div>
         {image && <CoverImage src={image} />}
         <small>{duration(v.contentDetails.durationSeconds)}</small>

@@ -36,6 +36,12 @@ export function Explorer() {
               Discover
             </NavLink>
             {user && (
+              <NavLink to="/studio">
+                <Icon name="graph" />
+                Studio
+              </NavLink>
+            )}
+            {user && (
               <NavLink to="/mine">
                 <Icon name="channel" />
                 My YouTube
@@ -111,8 +117,8 @@ export function Discover() {
   const [sortOverride, setSort] = useState<string>();
   const sort = sortOverride ?? (q ? 'random' : defaults.sort);
   const [order, shuffle] = useState(() => shuffled(Array.from({ length: 50 }, (_, i) => i)));
-  const [limit, more] = useState(9);
-  useEffect(() => more(9), [q, channels, sort, length]);
+  const [limit, more] = useState(8);
+  useEffect(() => more(8), [q, channels, sort, length]);
   const cards = unique(
     (channelResult.currentData?.pages ?? []).flatMap(({ data }) =>
       q ? data : order.flatMap((i) => data[i] ?? []),
@@ -193,7 +199,7 @@ export function Discover() {
               navigate('/video/' + video[1]);
               return;
             }
-            more(9);
+            more(8);
             setSort(undefined);
             setLength(undefined);
             setParams(value ? { q: value, ...(channels && !direct ? { tab: 'channels' } : {}) } : {});
@@ -238,7 +244,7 @@ export function Discover() {
                 key={t}
                 aria-pressed={channels === !!i}
                 onClick={() => {
-                  more(9);
+                  more(8);
                   setParams({ ...(q ? { q } : {}), ...(i ? { tab: 'channels' } : {}) });
                 }}
               >
@@ -255,7 +261,7 @@ export function Discover() {
                 value={length}
                 onChange={(e) => {
                   setLength(e.target.value);
-                  more(9);
+                  more(8);
                 }}
               >
                 <option value="any">Any length</option>
@@ -278,7 +284,7 @@ export function Discover() {
               onClick={() => {
                 setSort('random');
                 shuffle(shuffled(order));
-                more(9);
+                more(8);
               }}
             >
               <Icon name="shuffle" />
@@ -295,7 +301,7 @@ export function Discover() {
         <div className="xp-grid">
           {channels
             ? cards.slice(0, limit).map((c) => <ChannelCard key={c.id} item={c} />)
-            : videoCards(0, home ? Math.min(9, limit) : limit)}
+            : videoCards(0, home ? Math.min(8, limit) : limit)}
         </div>
       ) : (
         <p className="xp-note">
@@ -308,7 +314,7 @@ export function Discover() {
         </p>
       )}
       {home && <Following />}
-      {home && limit > 9 && <div className="xp-grid">{videoCards(9, limit)}</div>}
+      {home && limit > 8 && <div className="xp-grid">{videoCards(8, limit)}</div>}
       {(total > limit || result.hasNextPage || result.isFetchNextPageError) && (
         <LoadMore
           key={JSON.stringify([q, channels, length, sort, order])}
@@ -317,9 +323,9 @@ export function Discover() {
           busy={result.isFetching}
           failed={result.isFetchNextPageError}
           load={() => {
-            if (total > limit) more(limit + 9);
+            if (total > limit) more(limit + 8);
             else {
-              more(total + 9);
+              more(total + 8);
               void result.fetchNextPage();
             }
           }}
