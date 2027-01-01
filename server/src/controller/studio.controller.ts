@@ -1,3 +1,4 @@
+import { creativeBrief } from '../services/production.service.js';
 import type { Request } from 'express';
 import type * as studio from '../dao/studio.dao.js';
 import { AppError } from '../utils/AppError.js';
@@ -25,9 +26,15 @@ export function endpoint(
     res.status(status).json(apiResponse({ message: status === 202 ? 'Queued.' : 'Success.', data: result }));
   });
 }
+function selectedVideo(req: Request) {
+  const id = req.query.videoId;
+  if (id === undefined) return;
+  if (typeof id !== 'string' || !/^[-\w]{11}$/.test(id)) throw new AppError(400, 'Invalid video ID.');
+  return id;
+}
 export const createStudioController = ({ dao }: { dao: typeof studio }) => ({
-  list: endpoint((u) => dao.ideas(u, false)),
-  generate: endpoint((u) => dao.ideas(u, true)),
+  list: endpoint((u, _, req) => dao.ideas(u, false, selectedVideo(req))),
+  generate: endpoint((u, _, req) => dao.ideas(u, true, selectedVideo(req))),
   update: endpoint((u, b, r) => {
     if (b.state !== 'saved' && b.state !== 'dismissed') throw new AppError(400, 'Choose save or dismiss.');
     return dao.changeIdea(u, id(r.params.id), b.state);
@@ -62,7 +69,12 @@ export const createWritingController = ({ dao, enqueue }: { dao: typeof studio; 
     if (typeof b.length !== 'string' || !Object.hasOwn(lengths, b.length))
       throw new AppError(400, 'Select a length.');
     if (!(await dao.savedIdea(u, ideaId))) throw new AppError(404, 'Saved idea not found.');
-    return enqueue(u, 'draft', { ideaId, length: b.length, regenerate: b.regenerate === true });
+    return enqueue(u, 'draft', {
+      ideaId,
+      brief: b.brief === undefined ? undefined : creativeBrief(b.brief),
+      length: b.length,
+      regenerate: b.regenerate === true,
+    });
   }, 202),
   task: endpoint((u, _, r) => dao.task(u, id(r.params.id))),
 });

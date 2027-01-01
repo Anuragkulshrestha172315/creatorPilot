@@ -107,7 +107,7 @@ export const acquireConnectLock = async (
     const claimed = await ChannelModel.findOneAndUpdate(
       connectLockFilter(userId, now),
       { $set: { refreshLockId: lockId, refreshLockUntil: lockUntil } },
-      { new: true },
+      { returnDocument: 'after' },
     ).exec();
     if (claimed) return { status: 'acquired' };
 
@@ -136,7 +136,7 @@ export const acquireConnectLock = async (
     const claimed = await ChannelModel.findOneAndUpdate(
       connectLockFilter(userId, now),
       { $set: { refreshLockId: lockId, refreshLockUntil: lockUntil } },
-      { new: true },
+      { returnDocument: 'after' },
     ).exec();
     if (claimed) return { status: 'acquired' };
 
@@ -175,7 +175,7 @@ export const acquireRefreshLock = async (
       ],
     },
     { $set: { refreshLockId: lockId, refreshLockUntil: lockUntil } },
-    { new: true },
+    { returnDocument: 'after' },
   ).exec();
   if (claimed) return { status: 'acquired' };
 
@@ -225,7 +225,11 @@ export const saveFetchedChannelData = async (
           $set: {
             channelId: fetched.channel.id,
             uploadsPlaylistId: fetched.uploadsPlaylistId,
-            snippet: fetched.channel.snippet,
+            // YouTube permits blank descriptions. Required string fields reject an empty string.
+            snippet: {
+              ...fetched.channel.snippet,
+              description: fetched.channel.snippet.description || 'No description provided.',
+            },
             statistics: fetched.channel.statistics,
             fetchedAt,
             refreshCooldownUntil: cooldownUntil,
@@ -249,7 +253,10 @@ export const saveFetchedChannelData = async (
               update: {
                 $set: {
                   channelId: video.snippet.channelId,
-                  snippet: video.snippet,
+                  snippet: {
+                    ...video.snippet,
+                    description: video.snippet.description || 'No description provided.',
+                  },
                   statistics: video.statistics,
                   contentDetails: video.contentDetails,
                   isLatest: true,

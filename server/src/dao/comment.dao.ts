@@ -116,7 +116,7 @@ export const acquireCommentImportLock = async (
       $set: { status: 'importing', lockId, lockUntil, lastAttemptAt: now },
       $unset: { failureCode: 1, failureMessage: 1 },
     },
-    { new: true, upsert: false },
+    { returnDocument: 'after', upsert: false },
   )
     .select('+lockUntil +cooldownUntil')
     .exec();
@@ -149,7 +149,7 @@ export const acquireCommentImportLock = async (
         $set: { status: 'importing', lockId, lockUntil, lastAttemptAt: now },
         $unset: { failureCode: 1, failureMessage: 1 },
       },
-      { new: true },
+      { returnDocument: 'after' },
     )
       .select('+lockUntil +cooldownUntil')
       .exec();
